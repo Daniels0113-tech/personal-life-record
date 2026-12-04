@@ -5,11 +5,15 @@
   var U = window.U;
   var UI = window.UI;
 
-  var local = { tab: 'plan', expanded: {} };
+  var today = U.todayStr();
 
-  function todayKey() {
-    return U.weekKeyOf(U.todayStr());
-  }
+  var local = {
+    tab: 'plan',
+    expanded: {},
+    planDate: today,
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth()
+  };
 
   function itemText(item) {
     var parts = [];
@@ -19,38 +23,88 @@
     return parts.join(' ');
   }
 
-  function planTab() {
-    var tKey = todayKey();
-    var cols = U.weekKeys.map(function (key) {
-      var items = DB.state.fitness.weeklyPlan[key] || [];
-      return '<div class="day-col' + (key === tKey ? ' today' : '') + '">' +
-        '<div class="day-title"><b>' + U.weekLabels[key] + '</b><span>' + items.length + ' 项</span></div>' +
-        (items.length
-          ? items.map(function (it) {
-            return '<div class="day-item">' +
-              '<span style="word-break:break-word">' + U.esc(it.name) +
-                (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
-              '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
-                '" data-id="' + it.id + '" title="删除">×</button>' +
-              '</div>';
-          }).join('')
-          : '<div class="small muted" style="padding:2px 0">—</div>') +
-        '<div class="day-add">' +
-          '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">添加动作</button>' +
-        '</div>' +
-        '</div>';
-    }).join('');
+  function shiftMonth(delta) {
+    var d = new Date(local.calYear, local.calMonth + delta, 1);
+    local.calYear = d.getFullYear();
+    local.calMonth = d.getMonth();
+  }
+
+  function planCell(iso) {
+    var key = U.weekKeyOf(iso);
+    var items = DB.state.fitness.weeklyPlan[key] || [];
+    var hasSession = DB.state.fitness.sessions.some(function (s) { return s.date === iso; });
+    var html = '';
+    items.slice(0, 2).forEach(function (it) {
+      html += '<span class="cal-item" title="' + U.esc(it.name) + '">' + U.esc(it.name) + '</span>';
+    });
+    if (items.length > 2) {
+      html += '<span class="cal-more">+' + (items.length - 2) + '</span>';
+    }
+    if (hasSession) html += '<span class="cal-badge ok">已训练</span>';
+    return html;
+  }
+
+  function planDetail(date) {
+    var key = U.weekKeyOf(date);
+    var items = DB.state.fitness.weeklyPlan[key] || [];
+    var session = DB.state.fitness.sessions.find(function (s) { return s.date === date; });
 
     return '<div class="card">' +
       '<div class="card-head">' +
-        '<div><div class="card-title">周训练安排</div>' +
-          '<div class="card-sub">把动作分配到每周固定几天，训练时一键带入</div></div>' +
-        '<div class="tabs">' +
-          '<button class="tab active" data-action="tab" data-tab="plan">周计划</button>' +
-          '<button class="tab" data-action="tab" data-tab="log">训练记录</button>' +
-        '</div>' +
+        '<div><div class="card-title">' + U.esc(date) + ' · ' + U.weekLabels[key] + '</div>' +
+          '<div class="card-sub">这一天按周计划执行的训练安排</div></div>' +
+        '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">添加动作</button>' +
       '</div>' +
-      '<div class="week-grid">' + cols + '</div>' +
+      (items.length
+        ? '<div class="list">' + items.map(function (it) {
+          return '<div class="day-item">' +
+            '<span style="word-break:break-word">' + U.esc(it.name) +
+              (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
+            '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
+              '" data-id="' + it.id + '" title="删除">×</button>' +
+            '</div>';
+        }).join('') + '</div>'
+        : '<div class="small muted">当天还没有训练动作，点击右上角添加。</div>') +
+      (session
+        ? '<div class="cal-session">' +
+            '<b>当日已训练</b>' +
+            '<span class="small muted">' +
+              U.esc(session.items.map(function (it) { return it.name; }).join('、') || '无动作明细') +
+            '</span>' +
+          '</div>'
+        : '') +
+      '</div>';
+  }
+
+  function planTab() {
+    var selected = local.planDate || U.todayStr();
+
+    return '<div class="stack">' +
+      '<div class="card">' +
+        '<div class="card-head">' +
+          '<div><div class="card-title">训练日历</div>' +
+            '<div class="card-sub">训练安排按周循环展示，点击日期查看当天动作</div></div>' +
+          '<div class="tabs">' +
+            '<button class="tab active" data-action="tab" data-tab="plan">周计划</button>' +
+            '<button class="tab" data-action="tab" data-tab="log">训练记录</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cal-toolbar">' +
+          '<button class="btn btn-sm btn-ghost" data-action="cal-prev" title="上个月">‹</button>' +
+          '<b class="cal-title" data-role="cal-title">' +
+            local.calYear + '年' + (local.calMonth + 1) + '月</b>' +
+          '<button class="btn btn-sm btn-ghost" data-action="cal-next" title="下个月">›</button>' +
+          '<button class="btn btn-sm btn-ghost" data-action="cal-today">今天</button>' +
+        '</div>' +
+        UI.monthCalendar({
+          year: local.calYear,
+          month: local.calMonth,
+          selected: selected,
+          cellAction: 'select-day',
+          cell: planCell
+        }) +
+        '</div>' +
+      planDetail(selected) +
       '</div>';
   }
 
@@ -227,6 +281,20 @@
 
     if (action === 'tab') {
       local.tab = el.getAttribute('data-tab') === 'log' ? 'log' : 'plan';
+      App.refresh();
+    } else if (action === 'cal-prev') {
+      shiftMonth(-1);
+      App.refresh();
+    } else if (action === 'cal-next') {
+      shiftMonth(1);
+      App.refresh();
+    } else if (action === 'cal-today') {
+      local.calYear = new Date().getFullYear();
+      local.calMonth = new Date().getMonth();
+      local.planDate = U.todayStr();
+      App.refresh();
+    } else if (action === 'select-day') {
+      local.planDate = el.getAttribute('data-date');
       App.refresh();
     } else if (action === 'open-day-item') {
       openDayItemModal(el.getAttribute('data-day'));

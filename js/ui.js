@@ -138,5 +138,48 @@
     return { close: close, body: body, overlay: overlay };
   };
 
+  // 月历：周一为第一列，cell(iso, meta) 返回单元格内容
+  UI.monthCalendar = function (opts) {
+    opts = opts || {};
+    var year = opts.year;
+    var month = opts.month;
+    var cell = typeof opts.cell === 'function' ? opts.cell : function () { return ''; };
+    var today = U.todayStr();
+    var first = new Date(year, month, 1);
+    var offset = (first.getDay() + 6) % 7;
+    var start = new Date(year, month, 1 - offset);
+    var labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+    var html = '<div class="cal">' +
+      '<div class="cal-head">' + labels.map(function (label) {
+        return '<span>' + label + '</span>';
+      }).join('') + '</div><div class="cal-grid">';
+
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var iso = U.todayStr(d);
+      var inMonth = d.getMonth() === month;
+      var weekdayKey = U.weekKeyOf(iso);
+      html += '<div class="cal-cell' +
+          (inMonth ? '' : ' outside') +
+          (iso === today ? ' today' : '') +
+          (opts.selected === iso ? ' selected' : '') +
+          '" data-date="' + iso + '" data-weekday="' + weekdayKey +
+          '" data-in-month="' + (inMonth ? '1' : '0') + '"' +
+          (opts.cellAction ? ' data-action="' + opts.cellAction + '"' : '') + '>' +
+        '<div class="cal-date"><span>' + d.getDate() + '</span>' +
+          (iso === today ? '<span class="cal-today-tag">今天</span>' : '') + '</div>' +
+        '<div class="cal-body">' + cell(iso, {
+          day: d.getDate(),
+          inMonth: inMonth,
+          isToday: iso === today,
+          weekdayKey: weekdayKey
+        }) + '</div>' +
+        '</div>';
+    }
+
+    return html + '</div></div>';
+  };
+
   window.UI = UI;
 })();

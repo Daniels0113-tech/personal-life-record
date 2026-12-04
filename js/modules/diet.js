@@ -6,12 +6,17 @@
   var UI = window.UI;
 
   var MEALS = [
-    { key: 'breakfast', label: '早餐' },
-    { key: 'lunch', label: '午餐' },
-    { key: 'dinner', label: '晚餐' }
+    { key: 'breakfast', label: '早餐', short: '早' },
+    { key: 'lunch', label: '午餐', short: '午' },
+    { key: 'dinner', label: '晚餐', short: '晚' }
   ];
 
-  var local = { tab: 'daily', date: U.todayStr() };
+  var local = {
+    tab: 'daily',
+    date: U.todayStr(),
+    menuYear: new Date().getFullYear(),
+    menuMonth: new Date().getMonth()
+  };
 
   function getRecord(date, create) {
     var rec = DB.state.diet.daily.find(function (d) { return d.date === date; });
@@ -83,32 +88,88 @@
       '</div>';
   }
 
-  function menuTab() {
-    var menu = DB.state.diet.weeklyMenu;
-    var cols = U.weekKeys.map(function (key) {
-      var day = menu[key] || { breakfast: '', lunch: '', dinner: '' };
-      return '<div class="menu-col">' +
-        '<div class="day-title"><b>' + U.weekLabels[key] + '</b></div>' +
-        MEALS.map(function (m) {
-          return '<div>' +
-            '<div class="menu-label">' + m.label + '</div>' +
-            '<input class="input" data-menu-day="' + key + '" data-menu-meal="' + m.key + '" ' +
-              'value="' + U.esc(day[m.key] || '') + '" placeholder="吃什么">' +
-            '</div>';
-        }).join('') +
-        '</div>';
-    }).join('');
+  function shiftMenuMonth(delta) {
+    var d = new Date(local.menuYear, local.menuMonth + delta, 1);
+    local.menuYear = d.getFullYear();
+    local.menuMonth = d.getMonth();
+  }
 
+  function menuCell(iso) {
+    var key = U.weekKeyOf(iso);
+    var day = DB.state.diet.weeklyMenu[key] || {};
+    var rec = DB.state.diet.daily.find(function (r) { return r.date === iso; });
+    var html = '';
+
+    MEALS.forEach(function (m) {
+      if (day[m.key]) {
+        html += '<div class="cal-menu-line" title="' + U.esc(m.label + '：' + day[m.key]) + '">' +
+          '<b>' + m.short + '</b>' + U.esc(day[m.key]) + '</div>';
+      }
+    });
+    if (!html) html = '<div class="cal-menu-line muted">未安排</div>';
+
+    if (rec) {
+      var total = 0;
+      MEALS.forEach(function (m) { total += mealKcal(rec, m.key); });
+      if (total > 0) {
+        html += '<span class="cal-badge">' + Math.round(total) + ' kcal</span>';
+      }
+    }
+    return html;
+  }
+
+  function menuTab() {
     return '<div class="card">' +
       '<div class="card-head">' +
-        '<div><div class="card-title">每周菜谱</div><div class="card-sub">提前安排一周三餐</div></div>' +
+        '<div><div class="card-title">每周菜谱</div>' +
+          '<div class="card-sub">按周循环安排三餐，点击日期编辑</div></div>' +
         '<div class="tabs">' +
           '<button class="tab" data-action="tab" data-tab="daily">每日记录</button>' +
           '<button class="tab active" data-action="tab" data-tab="menu">周菜谱</button>' +
         '</div>' +
       '</div>' +
-      '<div class="menu-grid">' + cols + '</div>' +
+      '<div class="cal-toolbar">' +
+        '<button class="btn btn-sm btn-ghost" data-action="menu-prev" title="上个月">‹</button>' +
+        '<b class="cal-title" data-role="menu-title">' +
+          local.menuYear + '年' + (local.menuMonth + 1) + '月</b>' +
+        '<button class="btn btn-sm btn-ghost" data-action="menu-next" title="下个月">›</button>' +
+        '<button class="btn btn-sm btn-ghost" data-action="menu-today">今天</button>' +
+      '</div>' +
+      UI.monthCalendar({
+        year: local.menuYear,
+        month: local.menuMonth,
+        cellAction: 'edit-menu-day',
+        cell: menuCell
+      }) +
       '</div>';
+  }
+
+  function openMenuModal(dayKey, date) {
+    var menu = DB.state.diet.weeklyMenu;
+    var day = menu[dayKey] || { breakfast: '', lunch: '', dinner: '' };
+
+    UI.openModal({
+      title: '编辑' + U.weekLabels[dayKey] + '菜谱' + (date ? ' · ' + date : ''),
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="small muted">按星期设置菜谱，之后每个' + U.weekLabels[dayKey] + '都会生效。</div>' +
+        MEALS.map(function (m) {
+          return '<div class="field"><label class="field-label">' + m.label + '</label>' +
+            '<input class="input" id="menu-' + m.key + '" maxlength="80" ' +
+              'value="' + U.esc(day[m.key] || '') + '" placeholder="吃什么"></div>';
+        }).join('') +
+        '</div>',
+      onOk: function (body) {
+        var next = {};
+        MEALS.forEach(function (m) {
+          next[m.key] = body.querySelector('#menu-' + m.key).value.trim();
+        });
+        menu[dayKey] = next;
+        DB.save();
+        App.refresh();
+        UI.toast('菜谱已保存', 'success');
+      }
+    });
   }
 
   function render(root) {
@@ -164,6 +225,18 @@
     if (action === 'tab') {
       local.tab = el.getAttribute('data-tab') === 'menu' ? 'menu' : 'daily';
       App.refresh();
+    } else if (action === 'menu-prev') {
+      shiftMenuMonth(-1);
+      App.refresh();
+    } else if (action === 'menu-next') {
+      shiftMenuMonth(1);
+      App.refresh();
+    } else if (action === 'menu-today') {
+      local.menuYear = new Date().getFullYear();
+      local.menuMonth = new Date().getMonth();
+      App.refresh();
+    } else if (action === 'edit-menu-day') {
+      openMenuModal(el.getAttribute('data-weekday'), el.getAttribute('data-date'));
     } else if (action === 'open-food') {
       openFoodModal(el.getAttribute('data-meal'));
     } else if (action === 'del-food') {
@@ -194,17 +267,6 @@
     if (el.id === 'diet-date') {
       local.date = el.value || U.todayStr();
       App.refresh();
-      return;
-    }
-
-    var day = el.getAttribute('data-menu-day');
-    var meal = el.getAttribute('data-menu-meal');
-    if (day && meal) {
-      if (!DB.state.diet.weeklyMenu[day]) {
-        DB.state.diet.weeklyMenu[day] = { breakfast: '', lunch: '', dinner: '' };
-      }
-      DB.state.diet.weeklyMenu[day][meal] = el.value;
-      DB.save();
     }
   }
 

@@ -12,6 +12,14 @@ function todayKey() {
   return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
 }
 
+function weekdayDate(target) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), 1);
+  while (d.getDay() !== target) d.setDate(d.getDate() + 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
 function seed(fitness) {
   return {
     version: 1,
@@ -25,6 +33,8 @@ test('添加周训练动作', (t) => {
   t.after(() => app.close());
   app.Router.go('fitness');
 
+  app.click(app.$('.cal-cell[data-date="' + weekdayDate(1) + '"]'));
+  assert.ok(app.$('#view').textContent.includes('周一'), '应显示选中日期的周计划');
   app.click(app.$('[data-action="open-day-item"][data-day="mon"]'));
   assert.ok(app.$('#day-name'), '应弹出添加动作窗口');
   app.$('#day-name').value = '深蹲';
@@ -43,6 +53,7 @@ test('空动作名不会添加', (t) => {
   t.after(() => app.close());
   app.Router.go('fitness');
 
+  app.click(app.$('.cal-cell[data-date="' + weekdayDate(2) + '"]'));
   app.click(app.$('[data-action="open-day-item"][data-day="tue"]'));
   app.$('#day-name').value = '  ';
   app.click(app.$('[data-role="ok"]'));
@@ -60,6 +71,7 @@ test('删除周训练动作需确认', async (t) => {
   t.after(() => app.close());
   app.Router.go('fitness');
 
+  app.click(app.$('.cal-cell[data-date="' + weekdayDate(1) + '"]'));
   app.UI.confirm = () => Promise.resolve(false);
   app.click(app.$('[data-action="del-day-item"]'));
   await app.flush();
@@ -144,4 +156,54 @@ test('训练记录明细可展开', (t) => {
   app.click(app.$('[data-action="tab"][data-tab="log"]'));
   app.click(app.$('[data-action="toggle-session"]'));
   assert.ok(app.$('#view').textContent.includes('4组'));
+});
+
+test('训练计划以月历展示周安排与训练标记', (t) => {
+  const wed = weekdayDate(3);
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { wed: [{ id: 'f1', name: '深蹲', sets: '4', reps: '10' }] },
+      sessions: [{ id: 's1', date: wed, items: [{ id: 'i1', name: '深蹲', sets: '4', reps: '10', weight: '40' }] }]
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  assert.ok(app.$('.cal-grid'), '应渲染月历');
+  assert.equal(app.$$('.cal-cell').length, 42);
+
+  const wedCells = app.$$('.cal-cell[data-weekday="wed"]');
+  assert.ok(wedCells.some((c) => c.textContent.includes('深蹲')), '周三列应显示训练动作');
+  assert.ok(wedCells.some((c) => c.textContent.includes('已训练')), '有训练记录的日期应有标记');
+});
+
+test('可切换月历月份并回到今天', (t) => {
+  const app = createApp({ seed: seed() });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  const title = app.$('[data-role="cal-title"]').textContent;
+  app.click(app.$('[data-action="cal-next"]'));
+  assert.notEqual(app.$('[data-role="cal-title"]').textContent, title);
+
+  app.click(app.$('[data-action="cal-today"]'));
+  assert.equal(app.$('[data-role="cal-title"]').textContent, title);
+});
+
+test('点击日期后可在当天安排中添加动作', (t) => {
+  const app = createApp({ seed: seed() });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  const mon = weekdayDate(1);
+  app.click(app.$('.cal-cell[data-date="' + mon + '"]'));
+  assert.ok(app.$('#view').textContent.includes(mon));
+  assert.ok(app.$('#view').textContent.includes('周一'));
+
+  app.click(app.$('[data-action="open-day-item"][data-day="mon"]'));
+  app.$('#day-name').value = '卧推';
+  app.click(app.$('[data-role="ok"]'));
+
+  assert.equal(app.DB.state.fitness.weeklyPlan.mon.length, 1);
+  assert.ok(app.$('#view').textContent.includes('卧推'));
 });
