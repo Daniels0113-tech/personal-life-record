@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>生活记录</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/modules.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">记</span>
+        <div class="brand-text">
+          <strong>生活记录</strong>
+          <span>LOCAL LIFE LOG</span>
+        </div>
+      </div>
+      <nav class="nav" id="nav" aria-label="主导航"></nav>
+      <div class="sidebar-foot">数据仅保存在本机</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">首页总览</h1>
+          <p id="page-subtitle" class="subtitle"></p>
+        </div>
+        <div class="today" id="today"></div>
+      </header>
+      <section id="view" class="view" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/modules/home.js"></script>
+  <script src="js/modules/plan.js"></script>
+  <script src="js/modules/media.js"></script>
+  <script src="js/modules/dev.js"></script>
+  <script src="js/modules/consulting.js"></script>
+  <script src="js/modules/fitness.js"></script>
+  <script src="js/modules/diet.js"></script>
+  <script src="js/modules/games.js"></script>
+  <script src="js/modules/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
