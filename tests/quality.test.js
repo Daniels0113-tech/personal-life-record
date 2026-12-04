@@ -54,8 +54,9 @@ test('深色主题下所有模块可正常渲染', (t) => {
 test('所有用户输入渲染前都做 HTML 转义', () => {
   const app = createApp();
   app.Router.go('plan');
-  app.$('#new-task').value = '<img src=x onerror=alert(1)>';
-  app.pressEnter(app.$('#new-task'));
+  app.click(app.$('[data-action="open-add"]'));
+  app.$('#task-text').value = '<img src=x onerror=alert(1)>';
+  app.click(app.$('[data-role="ok"]'));
 
   const text = app.$('.task-text').textContent;
   assert.equal(text, '<img src=x onerror=alert(1)>');

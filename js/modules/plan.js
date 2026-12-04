@@ -7,7 +7,6 @@
 
   var PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
   var PRIORITY_LABEL = { high: '高', medium: '中', low: '低' };
-  var local = { editingId: null };
 
   function orderOf(p) {
     return PRIORITY_ORDER[p] === undefined ? 1 : PRIORITY_ORDER[p];
@@ -16,6 +15,9 @@
   function sortedTasks() {
     return DB.state.tasks.slice().sort(function (a, b) {
       if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      var da = a.date || '';
+      var db = b.date || '';
+      if (da !== db) return da.localeCompare(db);
       var po = orderOf(a.priority) - orderOf(b.priority);
       if (po !== 0) return po;
       return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
@@ -29,16 +31,28 @@
     }).join('');
   }
 
+  function taskMeta(task) {
+    var parts = [];
+    if (task.date) parts.push(task.date);
+    if (task.startTime || task.endTime) {
+      parts.push((task.startTime || '') +
+        (task.startTime && task.endTime ? ' - ' : '') +
+        (task.endTime || ''));
+    }
+    if (task.note) parts.push(task.note);
+    return parts.join(' · ');
+  }
+
   function taskRow(task) {
-    var editing = local.editingId === task.id;
+    var meta = taskMeta(task);
     return '<div class="task' + (task.done ? ' done' : '') + '" data-id="' + task.id + '">' +
       '<input type="checkbox" class="task-check" data-action="toggle" data-id="' + task.id + '"' +
         (task.done ? ' checked' : '') + ' title="标记完成">' +
-      (editing
-        ? '<input class="input task-edit" data-action="edit-input" data-id="' + task.id +
-          '" value="' + U.esc(task.text) + '" maxlength="200">'
-        : '<span class="task-text" data-action="edit" data-id="' + task.id + '" title="点击编辑">' +
-          U.esc(task.text) + '</span>') +
+      '<div class="task-main grow">' +
+        '<div class="task-text" data-action="edit" data-id="' + task.id + '" title="点击编辑">' +
+          U.esc(task.text) + '</div>' +
+        (meta ? '<div class="task-meta" title="' + U.esc(meta) + '">' + U.esc(meta) + '</div>' : '') +
+      '</div>' +
       '<select class="prio prio-' + (task.priority || 'medium') + '" data-action="priority" data-id="' +
         task.id + '" title="优先级">' + priorityOptions(task.priority || 'medium') + '</select>' +
       '<button class="icon-btn danger" data-action="delete" data-id="' + task.id + '" title="删除">删除</button>' +
@@ -65,14 +79,13 @@
             '</div>' +
           '</div>' +
           '<div class="plan-toolbar">' +
-            '<input class="input" id="new-task" placeholder="添加一条待办，回车确认" maxlength="200">' +
-            '<select class="select" id="new-priority" style="width:88px">' + priorityOptions('medium') + '</select>' +
-            '<button class="btn btn-primary" data-action="add">添加</button>' +
+            '<div class="grow small muted">填写事项名称、日期、时间、优先级与备注</div>' +
+            '<button class="btn btn-primary" data-action="open-add">添加计划</button>' +
           '</div>' +
           '<div class="divider" style="margin:14px 0"></div>' +
           (total
             ? '<div class="task-list">' + tasks.map(taskRow).join('') + '</div>'
-            : UI.empty('今天还没有待办', '在上方输入框添加第一条')) +
+            : UI.empty('今天还没有待办', '点击「添加计划」安排第一件事')) +
           '<div class="small muted" style="margin-top:12px">' +
             (mode === 'reset'
               ? '每日重置：每天首次打开应用时清空全部待办'
@@ -83,35 +96,85 @@
 
     root.onclick = onClick;
     root.onchange = onChange;
-    root.onkeydown = onKeyDown;
-    root.onfocusout = onFocusOut;
   }
 
-  function refresh() {
-    App.refresh();
-  }
+  function openTaskModal(task) {
+    var editing = !!task;
+    var data = task || {
+      text: '', date: U.todayStr(), startTime: '', endTime: '',
+      priority: 'medium', note: ''
+    };
 
-  function addTask(root) {
-    var input = root.querySelector('#new-task');
-    if (!input) return;
-    var text = input.value.trim();
-    if (!text) {
-      input.focus();
-      return;
-    }
-    var prioEl = root.querySelector('#new-priority');
-    var priority = prioEl ? prioEl.value : 'medium';
-    DB.state.tasks.push({
-      id: U.uid(),
-      text: text,
-      priority: priority,
-      done: false,
-      createdAt: U.nowISO()
+    var bodyHtml =
+      '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">事项名称 *</label>' +
+          '<input class="input" id="task-text" maxlength="120" placeholder="例如：完成周报" ' +
+            'value="' + U.esc(data.text) + '"></div>' +
+        '<div class="field"><label class="field-label">日期</label>' +
+          '<input type="date" class="input" id="task-date" value="' + U.esc(data.date) + '"></div>' +
+        '<div class="row" style="gap:10px;align-items:flex-start">' +
+          '<div class="field grow"><label class="field-label">开始时间</label>' +
+            '<input type="time" class="input" id="task-start" value="' + U.esc(data.startTime) + '"></div>' +
+          '<div class="field grow"><label class="field-label">结束时间</label>' +
+            '<input type="time" class="input" id="task-end" value="' + U.esc(data.endTime) + '"></div>' +
+        '</div>' +
+        '<div class="field"><label class="field-label">优先级</label>' +
+          '<select class="select" id="task-priority">' + priorityOptions(data.priority) + '</select></div>' +
+        '<div class="field"><label class="field-label">备注</label>' +
+          '<textarea class="textarea" id="task-note" rows="3" maxlength="300" ' +
+            'placeholder="补充说明（选填）">' + U.esc(data.note) + '</textarea></div>' +
+      '</div>';
+
+    UI.openModal({
+      title: editing ? '编辑计划' : '添加计划',
+      okText: '保存',
+      bodyHtml: bodyHtml,
+      onOk: function (body) {
+        var text = body.querySelector('#task-text').value.trim();
+        var date = body.querySelector('#task-date').value;
+        var startTime = body.querySelector('#task-start').value;
+        var endTime = body.querySelector('#task-end').value;
+        var priority = body.querySelector('#task-priority').value;
+        var note = body.querySelector('#task-note').value.trim();
+
+        if (!text) {
+          UI.toast('请填写事项名称', 'error');
+          return false;
+        }
+        if (!date) {
+          UI.toast('请选择日期', 'error');
+          return false;
+        }
+        if (startTime && endTime && endTime < startTime) {
+          UI.toast('结束时间不能早于开始时间', 'error');
+          return false;
+        }
+
+        if (editing) {
+          task.text = text;
+          task.date = date;
+          task.startTime = startTime;
+          task.endTime = endTime;
+          task.priority = priority;
+          task.note = note;
+        } else {
+          DB.state.tasks.push({
+            id: U.uid(),
+            text: text,
+            date: date,
+            startTime: startTime,
+            endTime: endTime,
+            priority: priority,
+            note: note,
+            done: false,
+            createdAt: U.nowISO()
+          });
+        }
+        DB.save();
+        App.refresh();
+        UI.toast(editing ? '计划已更新' : '计划已添加', 'success');
+      }
     });
-    DB.save();
-    refresh();
-    var next = document.getElementById('new-task');
-    if (next) next.focus();
   }
 
   function findTask(id) {
@@ -130,70 +193,31 @@
       if (!ok) return;
       DB.state.tasks = DB.state.tasks.filter(function (t) { return t.id !== id; });
       DB.save();
-      refresh();
+      App.refresh();
       UI.toast('已删除', 'success');
     });
-  }
-
-  function commitEdit(input) {
-    var id = input.getAttribute('data-id');
-    var task = findTask(id);
-    if (!task) return;
-    var text = input.value.trim();
-    local.editingId = null;
-    if (text) task.text = text;
-    DB.save();
-    refresh();
-  }
-
-  function onKeyDown(e) {
-    if (e.target && e.target.id === 'new-task' && e.key === 'Enter' && !e.isComposing) {
-      e.preventDefault();
-      addTask(document.getElementById('view'));
-      return;
-    }
-    if (e.target && e.target.getAttribute('data-action') === 'edit-input') {
-      if (e.key === 'Enter' && !e.isComposing) {
-        e.preventDefault();
-        commitEdit(e.target);
-      } else if (e.key === 'Escape') {
-        local.editingId = null;
-        refresh();
-      }
-    }
-  }
-
-  function onFocusOut(e) {
-    var el = e.target;
-    if (el && el.getAttribute && el.getAttribute('data-action') === 'edit-input') {
-      commitEdit(el);
-    }
   }
 
   function onClick(e) {
     var el = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!el) return;
     var action = el.getAttribute('data-action');
+    var id = el.getAttribute('data-id');
 
-    if (action === 'add') {
-      addTask(document.getElementById('view'));
+    if (action === 'open-add') {
+      openTaskModal(null);
     } else if (action === 'edit') {
-      local.editingId = el.getAttribute('data-id');
-      refresh();
-      var input = document.querySelector('.task-edit');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      }
+      var task = findTask(id);
+      if (task) openTaskModal(task);
     } else if (action === 'delete') {
-      removeTask(el.getAttribute('data-id'));
+      removeTask(id);
     } else if (action === 'mode') {
       var mode = el.getAttribute('data-mode');
       if (mode !== 'keep' && mode !== 'reset') return;
       DB.state.settings.planMode = mode;
       if (mode === 'reset') DB.state.settings.lastResetDate = U.todayStr();
       DB.save();
-      refresh();
+      App.refresh();
     }
   }
 
@@ -207,17 +231,17 @@
     if (action === 'toggle' && task) {
       task.done = !!el.checked;
       DB.save();
-      refresh();
+      App.refresh();
     } else if (action === 'priority' && task) {
       task.priority = el.value;
       DB.save();
-      refresh();
+      App.refresh();
     }
   }
 
   App.modules.plan = {
     title: '今日计划',
-    desc: '管理当天的待办事项',
+    desc: '按日期安排待办事项',
     render: render
   };
 })();

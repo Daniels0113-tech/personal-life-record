@@ -55,8 +55,9 @@ test('待办数据在今日计划与首页保持一致', (t) => {
   t.after(() => app.close());
 
   app.Router.go('plan');
-  app.$('#new-task').value = '跨模块任务';
-  app.pressEnter(app.$('#new-task'));
+  app.click(app.$('[data-action="open-add"]'));
+  app.$('#task-text').value = '跨模块任务';
+  app.click(app.$('[data-role="ok"]'));
 
   app.Router.go('home');
   assert.ok(app.$('#view').textContent.includes('跨模块任务'));

@@ -27,6 +27,11 @@
   accent-color: var(--primary);
 }
 .task-text { flex: 1; min-width: 0; font-size: 13.5px; word-break: break-word; cursor: text; }
+.task-main { min-width: 0; }
+.task-meta {
+  margin-top: 2px; font-size: 11.5px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .task-edit { flex: 1; min-width: 0; }
 .prio { font-size: 11px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--muted); cursor: pointer; }
 .prio-high { color: var(--danger); border-color: var(--danger); }

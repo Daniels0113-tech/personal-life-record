@@ -40,6 +40,11 @@
     return !!v && typeof v === 'object' && !Array.isArray(v);
   }
 
+  function dateFromISO(iso) {
+    var d = iso ? new Date(iso) : null;
+    return d && !isNaN(d.getTime()) ? U.todayStr(d) : U.todayStr();
+  }
+
   function normalize(raw) {
     var d = defaults();
     if (!isObj(raw)) return d;
@@ -51,7 +56,21 @@
       d.settings.lastResetDate = raw.settings.lastResetDate || U.todayStr();
     }
 
-    if (Array.isArray(raw.tasks)) d.tasks = raw.tasks;
+    if (Array.isArray(raw.tasks)) {
+      d.tasks = raw.tasks.map(function (t) {
+        return {
+          id: t.id || U.uid(),
+          text: t.text || '',
+          date: t.date || dateFromISO(t.createdAt),
+          startTime: t.startTime || '',
+          endTime: t.endTime || '',
+          priority: t.priority || 'medium',
+          note: t.note || '',
+          done: !!t.done,
+          createdAt: t.createdAt || U.nowISO()
+        };
+      });
+    }
     if (Array.isArray(raw.memos)) d.memos = raw.memos;
 
     if (isObj(raw.media)) {
