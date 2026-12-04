@@ -28,7 +28,7 @@
       tasks: [],
       memos: [],
       media: { ideas: [], publishPlan: [] },
-      dev: { projects: [], snippets: [] },
+      dev: { projects: [], workItems: [], logs: [] },
       consulting: [],
       fitness: { weeklyPlan: emptyDays(), sessions: [] },
       diet: { daily: [], weeklyMenu: emptyMenu() },
@@ -80,7 +80,25 @@
 
     if (isObj(raw.dev)) {
       d.dev.projects = Array.isArray(raw.dev.projects) ? raw.dev.projects : [];
-      d.dev.snippets = Array.isArray(raw.dev.snippets) ? raw.dev.snippets : [];
+
+      if (Array.isArray(raw.dev.workItems)) {
+        d.dev.workItems = raw.dev.workItems;
+      } else if (Array.isArray(raw.dev.snippets)) {
+        // 旧版代码片段迁移为技术问题工作项
+        d.dev.workItems = raw.dev.snippets.map(function (s) {
+          var desc = s.language ? '语言：' + s.language + '\n\n' + (s.code || '') : (s.code || '');
+          return {
+            id: s.id || U.uid(),
+            title: s.title || '未命名片段',
+            type: 'tech',
+            description: desc,
+            status: 'todo',
+            createdAt: s.createdAt || U.nowISO()
+          };
+        });
+      }
+
+      d.dev.logs = Array.isArray(raw.dev.logs) ? raw.dev.logs : [];
     }
 
     if (Array.isArray(raw.consulting)) d.consulting = raw.consulting;
@@ -190,7 +208,8 @@
       ['media.ideas', isObj(data.media) && Array.isArray(data.media.ideas)],
       ['media.publishPlan', isObj(data.media) && Array.isArray(data.media.publishPlan)],
       ['dev.projects', isObj(data.dev) && Array.isArray(data.dev.projects)],
-      ['dev.snippets', isObj(data.dev) && Array.isArray(data.dev.snippets)],
+      ['dev.workItems', isObj(data.dev) &&
+        (Array.isArray(data.dev.workItems) || Array.isArray(data.dev.snippets))],
       ['consulting', Array.isArray(data.consulting)],
       ['fitness.weeklyPlan', isObj(data.fitness) && isObj(data.fitness.weeklyPlan)],
       ['fitness.sessions', isObj(data.fitness) && Array.isArray(data.fitness.sessions)],
@@ -260,7 +279,8 @@
       { label: '自媒体选题', count: s.media.ideas.length },
       { label: '发文计划', count: s.media.publishPlan.length },
       { label: '开发项目', count: s.dev.projects.length },
-      { label: '代码片段', count: s.dev.snippets.length },
+      { label: '工作项', count: s.dev.workItems.length },
+      { label: '开发日志', count: s.dev.logs.length },
       { label: '咨询项', count: s.consulting.length },
       { label: '训练记录', count: s.fitness.sessions.length },
       { label: '饮食记录', count: s.diet.daily.length },

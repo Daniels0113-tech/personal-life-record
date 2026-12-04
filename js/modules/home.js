@@ -116,15 +116,16 @@
     var latest = projects[projects.length - 1];
     return card({
       title: '开发工作',
-      sub: '项目与代码片段',
+      sub: '项目、工作项与日志',
       nav: 'dev',
       body: '<div class="row-between" style="margin-bottom:8px">' +
           '<span class="small muted">进行中项目</span><b>' + active + ' 个</b></div>' +
         (latest
           ? '<div class="small">最近项目：' + U.esc(latest.name) + '</div>'
           : '<div class="small muted">还没有项目</div>') +
-        '<div class="small muted" style="margin-top:8px">代码片段 ' +
-          DB.state.dev.snippets.length + ' 条</div>'
+        '<div class="small muted" style="margin-top:8px">工作项 ' +
+          DB.state.dev.workItems.length + ' 条 · 日志 ' +
+          DB.state.dev.logs.length + ' 条</div>'
     });
   }
 
