@@ -75,9 +75,8 @@
     }).slice(0, 5);
 
     var body =
-      '<div class="form-row" style="margin-bottom:10px">' +
-        '<input class="input grow" id="memo-input" placeholder="随手记一条备忘，回车保存" maxlength="200">' +
-        '<button class="btn btn-primary" data-action="add-memo">添加</button>' +
+      '<div class="form-row" style="margin-bottom:10px;justify-content:flex-end">' +
+        '<button class="btn btn-primary btn-sm" data-action="open-memo">添加备忘</button>' +
       '</div>';
 
     body += memos.length
@@ -220,26 +219,33 @@
 
     root.onclick = onClick;
     root.onchange = onChange;
-    root.onkeydown = onKeyDown;
   }
 
   function refresh() {
     App.refresh();
   }
 
-  function addMemo() {
-    var input = document.getElementById('memo-input');
-    if (!input) return;
-    var text = input.value.trim();
-    if (!text) {
-      input.focus();
-      return;
-    }
-    DB.state.memos.push({ id: U.uid(), text: text, createdAt: U.nowISO() });
-    DB.save();
-    refresh();
-    var next = document.getElementById('memo-input');
-    if (next) next.focus();
+  function openMemoModal() {
+    UI.openModal({
+      title: '添加备忘',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">内容 *</label>' +
+          '<textarea class="textarea" id="memo-text" rows="3" maxlength="200" ' +
+            'placeholder="随手记点什么"></textarea></div>' +
+        '</div>',
+      onOk: function (body) {
+        var text = body.querySelector('#memo-text').value.trim();
+        if (!text) {
+          UI.toast('请填写备忘内容', 'error');
+          return false;
+        }
+        DB.state.memos.push({ id: U.uid(), text: text, createdAt: U.nowISO() });
+        DB.save();
+        App.refresh();
+        UI.toast('备忘已添加', 'success');
+      }
+    });
   }
 
   function onClick(e) {
@@ -253,8 +259,8 @@
     if (!el) return;
     var action = el.getAttribute('data-action');
 
-    if (action === 'add-memo') {
-      addMemo();
+    if (action === 'open-memo') {
+      openMemoModal();
     } else if (action === 'del-memo') {
       var id = el.getAttribute('data-id');
       var memo = DB.state.memos.find(function (m) { return m.id === id; });
@@ -283,13 +289,6 @@
       task.done = !!el.checked;
       DB.save();
       refresh();
-    }
-  }
-
-  function onKeyDown(e) {
-    if (e.target && e.target.id === 'memo-input' && e.key === 'Enter' && !e.isComposing) {
-      e.preventDefault();
-      addMemo();
     }
   }
 

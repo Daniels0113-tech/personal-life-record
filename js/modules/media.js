@@ -75,11 +75,7 @@
         '<div class="card">' +
           '<div class="card-head">' +
             '<div><div class="card-title">选题池</div><div class="card-sub">待写 → 草稿 → 已发</div></div>' +
-          '</div>' +
-          '<div class="form-row" style="margin-bottom:14px">' +
-            '<input class="input grow" id="idea-title" placeholder="选题标题，回车添加" maxlength="120">' +
-            '<input class="input" id="idea-platform" placeholder="平台（选填）" style="width:130px" maxlength="30">' +
-            '<button class="btn btn-primary" data-action="add-idea">添加选题</button>' +
+            '<button class="btn btn-primary btn-sm" data-action="open-idea">新增选题</button>' +
           '</div>' +
           '<div class="kanban">' +
             column('todo', '待写') + column('draft', '草稿') + column('published', '已发') +
@@ -88,12 +84,7 @@
         '<div class="card">' +
           '<div class="card-head">' +
             '<div><div class="card-title">发文计划</div><div class="card-sub">按日期排序</div></div>' +
-          '</div>' +
-          '<div class="form-row" style="margin-bottom:12px">' +
-            '<input type="date" class="input" id="plan-date" style="width:150px" value="' + U.todayStr() + '">' +
-            '<input class="input" id="plan-platform" placeholder="平台" style="width:100px" maxlength="30">' +
-            '<input class="input grow" id="plan-title" placeholder="内容标题" maxlength="120">' +
-            '<button class="btn btn-primary" data-action="add-plan">添加</button>' +
+            '<button class="btn btn-primary btn-sm" data-action="open-plan">新增计划</button>' +
           '</div>' +
           (plan.length
             ? '<div class="list">' + plan.map(planRow).join('') + '</div>'
@@ -102,54 +93,71 @@
       '</div>';
 
     root.onclick = onClick;
-    root.onkeydown = onKeyDown;
   }
 
-  function addIdea() {
-    var titleEl = document.getElementById('idea-title');
-    var platformEl = document.getElementById('idea-platform');
-    if (!titleEl) return;
-    var title = titleEl.value.trim();
-    if (!title) {
-      titleEl.focus();
-      return;
-    }
-    DB.state.media.ideas.push({
-      id: U.uid(),
-      title: title,
-      platform: platformEl ? platformEl.value.trim() : '',
-      status: 'todo',
-      createdAt: U.nowISO()
+  function openIdeaModal() {
+    UI.openModal({
+      title: '新增选题',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">选题标题 *</label>' +
+          '<input class="input" id="idea-title" maxlength="120" placeholder="例如：如何做时间管理"></div>' +
+        '<div class="field"><label class="field-label">平台</label>' +
+          '<input class="input" id="idea-platform" maxlength="30" placeholder="选填，例如 B站"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var title = body.querySelector('#idea-title').value.trim();
+        var platform = body.querySelector('#idea-platform').value.trim();
+        if (!title) {
+          UI.toast('请填写选题标题', 'error');
+          return false;
+        }
+        DB.state.media.ideas.push({
+          id: U.uid(),
+          title: title,
+          platform: platform,
+          status: 'todo',
+          createdAt: U.nowISO()
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('选题已添加', 'success');
+      }
     });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('idea-title');
-    if (next) next.focus();
   }
 
-  function addPlan() {
-    var dateEl = document.getElementById('plan-date');
-    var platformEl = document.getElementById('plan-platform');
-    var titleEl = document.getElementById('plan-title');
-    if (!titleEl) return;
-    var title = titleEl.value.trim();
-    var date = dateEl ? dateEl.value : '';
-    if (!title || !date) {
-      UI.toast('请填写日期和标题', 'error');
-      (title ? dateEl : titleEl).focus();
-      return;
-    }
-    DB.state.media.publishPlan.push({
-      id: U.uid(),
-      date: date,
-      platform: platformEl ? platformEl.value.trim() : '',
-      title: title,
-      status: 'pending'
+  function openPlanModal() {
+    UI.openModal({
+      title: '新增发文计划',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">日期 *</label>' +
+          '<input type="date" class="input" id="plan-date" value="' + U.todayStr() + '"></div>' +
+        '<div class="field"><label class="field-label">平台</label>' +
+          '<input class="input" id="plan-platform" maxlength="30" placeholder="例如：公众号"></div>' +
+        '<div class="field"><label class="field-label">内容标题 *</label>' +
+          '<input class="input" id="plan-title" maxlength="120" placeholder="这篇内容讲什么"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var date = body.querySelector('#plan-date').value;
+        var platform = body.querySelector('#plan-platform').value.trim();
+        var title = body.querySelector('#plan-title').value.trim();
+        if (!date || !title) {
+          UI.toast('请填写日期和标题', 'error');
+          return false;
+        }
+        DB.state.media.publishPlan.push({
+          id: U.uid(),
+          date: date,
+          platform: platform,
+          title: title,
+          status: 'pending'
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('发文计划已添加', 'success');
+      }
     });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('plan-title');
-    if (next) next.focus();
   }
 
   function findIdea(id) {
@@ -166,10 +174,10 @@
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
 
-    if (action === 'add-idea') {
-      addIdea();
-    } else if (action === 'add-plan') {
-      addPlan();
+    if (action === 'open-idea') {
+      openIdeaModal();
+    } else if (action === 'open-plan') {
+      openPlanModal();
     } else if (action === 'advance') {
       var idea = findIdea(id);
       if (!idea) return;
@@ -214,17 +222,6 @@
         App.refresh();
         UI.toast('已删除', 'success');
       });
-    }
-  }
-
-  function onKeyDown(e) {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    if (e.target && e.target.id === 'idea-title') {
-      e.preventDefault();
-      addIdea();
-    } else if (e.target && e.target.id === 'plan-title') {
-      e.preventDefault();
-      addPlan();
     }
   }
 

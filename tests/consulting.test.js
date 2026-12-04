@@ -27,9 +27,11 @@ test('新增咨询默认待处理', (t) => {
   t.after(() => app.close());
   app.Router.go('consulting');
 
+  app.click(app.$('[data-action="open-consult"]'));
+  assert.ok(app.$('#consult-client'), '应弹出新增咨询窗口');
   app.$('#consult-client').value = '张先生';
   app.$('#consult-issue').value = '系统选型建议';
-  app.click(app.$('[data-action="add-consult"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.consulting.length, 1);
   assert.equal(app.DB.state.consulting[0].status, 'pending');
@@ -42,10 +44,12 @@ test('缺少客户或问题时不新增', (t) => {
   t.after(() => app.close());
   app.Router.go('consulting');
 
+  app.click(app.$('[data-action="open-consult"]'));
   app.$('#consult-client').value = '张先生';
   app.$('#consult-issue').value = '   ';
-  app.click(app.$('[data-action="add-consult"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.consulting.length, 0);
+  assert.ok(app.$('#modal-root .modal'));
 });
 
 test('按状态筛选咨询项', (t) => {
@@ -88,11 +92,12 @@ test('展开后追加咨询记录并显示时间线', (t) => {
   app.Router.go('consulting');
 
   app.click(app.$('[data-action="expand"]'));
-  const input = app.$('#record-input');
-  assert.ok(input, '展开后应出现记录输入框');
+  assert.ok(app.$('[data-action="open-record"]'), '展开后应出现追加记录按钮');
 
-  input.value = '已电话沟通，等待方案';
-  app.pressEnter(input);
+  app.click(app.$('[data-action="open-record"]'));
+  assert.ok(app.$('#record-text'), '应弹出追加记录窗口');
+  app.$('#record-text').value = '已电话沟通，等待方案';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.consulting[0].records.length, 1);
   assert.equal(app.DB.state.consulting[0].records[0].content, '已电话沟通，等待方案');
@@ -107,8 +112,9 @@ test('空记录内容不会追加', (t) => {
   app.Router.go('consulting');
 
   app.click(app.$('[data-action="expand"]'));
-  app.$('#record-input').value = '   ';
-  app.click(app.$('[data-action="add-record"]'));
+  app.click(app.$('[data-action="open-record"]'));
+  app.$('#record-text').value = '   ';
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.consulting[0].records.length, 0);
 });
 

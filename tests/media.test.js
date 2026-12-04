@@ -19,9 +19,11 @@ test('新增选题默认进入待写状态', (t) => {
   t.after(() => app.close());
   app.Router.go('media');
 
+  app.click(app.$('[data-action="open-idea"]'));
+  assert.ok(app.$('#idea-title'), '应弹出新增选题窗口');
   app.$('#idea-title').value = '如何做时间管理';
   app.$('#idea-platform').value = 'B站';
-  app.pressEnter(app.$('#idea-title'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.media.ideas.length, 1);
   assert.equal(app.DB.state.media.ideas[0].status, 'todo');
@@ -70,9 +72,11 @@ test('空标题不会新增选题', (t) => {
   t.after(() => app.close());
   app.Router.go('media');
 
+  app.click(app.$('[data-action="open-idea"]'));
   app.$('#idea-title').value = '   ';
-  app.click(app.$('[data-action="add-idea"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.media.ideas.length, 0);
+  assert.ok(app.$('#modal-root .modal'), '校验失败时弹窗保持打开');
 });
 
 test('发文计划按日期排序并可切换已发状态', (t) => {
@@ -80,15 +84,17 @@ test('发文计划按日期排序并可切换已发状态', (t) => {
   t.after(() => app.close());
   app.Router.go('media');
 
+  app.click(app.$('[data-action="open-plan"]'));
   app.$('#plan-date').value = '2026-12-10';
   app.$('#plan-platform').value = '公众号';
   app.$('#plan-title').value = '后发布';
-  app.click(app.$('[data-action="add-plan"]'));
+  app.click(app.$('[data-role="ok"]'));
 
+  app.click(app.$('[data-action="open-plan"]'));
   app.$('#plan-date').value = '2026-12-01';
   app.$('#plan-platform').value = 'B站';
   app.$('#plan-title').value = '先发布';
-  app.click(app.$('[data-action="add-plan"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.media.publishPlan.length, 2);
   const titles = app.$$('.list-item').map((el) => el.textContent);
@@ -106,8 +112,9 @@ test('发文计划缺少标题时拒绝新增', (t) => {
   t.after(() => app.close());
   app.Router.go('media');
 
+  app.click(app.$('[data-action="open-plan"]'));
   app.$('#plan-title').value = '   ';
-  app.click(app.$('[data-action="add-plan"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.media.publishPlan.length, 0);
 });
 

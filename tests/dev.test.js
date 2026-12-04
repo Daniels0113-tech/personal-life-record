@@ -19,8 +19,10 @@ test('新建项目后自动选中并显示详情', (t) => {
   t.after(() => app.close());
   app.Router.go('dev');
 
+  app.click(app.$('[data-action="open-project"]'));
+  assert.ok(app.$('#project-name'), '应弹出新建项目窗口');
   app.$('#project-name').value = '生活记录应用';
-  app.pressEnter(app.$('#project-name'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.dev.projects.length, 1);
   assert.equal(app.DB.state.dev.projects[0].name, '生活记录应用');
@@ -33,9 +35,11 @@ test('空项目名不会创建', (t) => {
   t.after(() => app.close());
   app.Router.go('dev');
 
+  app.click(app.$('[data-action="open-project"]'));
   app.$('#project-name').value = '  ';
-  app.click(app.$('[data-action="add-project"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.dev.projects.length, 0);
+  assert.ok(app.$('#modal-root .modal'));
 });
 
 test('添加里程碑并勾选后进度自动计算', (t) => {
@@ -43,10 +47,13 @@ test('添加里程碑并勾选后进度自动计算', (t) => {
   t.after(() => app.close());
   app.Router.go('dev');
 
-  app.$('#milestone-input').value = '完成 PRD';
-  app.pressEnter(app.$('#milestone-input'));
-  app.$('#milestone-input').value = '搭建骨架';
-  app.pressEnter(app.$('#milestone-input'));
+  app.click(app.$('[data-action="open-milestone"]'));
+  app.$('#milestone-title').value = '完成 PRD';
+  app.click(app.$('[data-role="ok"]'));
+
+  app.click(app.$('[data-action="open-milestone"]'));
+  app.$('#milestone-title').value = '搭建骨架';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.dev.projects[0].milestones.length, 2);
   assert.ok(app.$('#view').textContent.includes('0 / 2'));

@@ -25,10 +25,12 @@ test('添加周训练动作', (t) => {
   t.after(() => app.close());
   app.Router.go('fitness');
 
-  app.$('#fit-name-mon').value = '深蹲';
-  app.$('#fit-sets-mon').value = '4';
-  app.$('#fit-reps-mon').value = '10';
-  app.click(app.$('[data-action="add-day-item"][data-day="mon"]'));
+  app.click(app.$('[data-action="open-day-item"][data-day="mon"]'));
+  assert.ok(app.$('#day-name'), '应弹出添加动作窗口');
+  app.$('#day-name').value = '深蹲';
+  app.$('#day-sets').value = '4';
+  app.$('#day-reps').value = '10';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.fitness.weeklyPlan.mon.length, 1);
   assert.equal(app.DB.state.fitness.weeklyPlan.mon[0].name, '深蹲');
@@ -41,9 +43,11 @@ test('空动作名不会添加', (t) => {
   t.after(() => app.close());
   app.Router.go('fitness');
 
-  app.$('#fit-name-tue').value = '  ';
-  app.click(app.$('[data-action="add-day-item"][data-day="tue"]'));
+  app.click(app.$('[data-action="open-day-item"][data-day="tue"]'));
+  app.$('#day-name').value = '  ';
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.fitness.weeklyPlan.tue.length, 0);
+  assert.ok(app.$('#modal-root .modal'));
 });
 
 test('删除周训练动作需确认', async (t) => {
@@ -76,14 +80,14 @@ test('一键带入当天周计划并保存训练记录', (t) => {
   app.Router.go('fitness');
 
   app.click(app.$('[data-action="tab"][data-tab="log"]'));
-  app.click(app.$('[data-action="import-plan"]'));
+  app.click(app.$('[data-action="open-session"]'));
+  app.click(app.$('[data-role="import-plan"]'));
 
   const weight = app.$('[data-field="weight"]');
   assert.ok(weight, '应带入一条动作');
   weight.value = '60';
-  weight.dispatchEvent(new app.window.Event('change', { bubbles: true }));
 
-  app.click(app.$('[data-action="save-session"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.fitness.sessions.length, 1);
   const session = app.DB.state.fitness.sessions[0];
@@ -102,10 +106,12 @@ test('当天没有周计划时不能保存训练记录', (t) => {
   app.Router.go('fitness');
 
   app.click(app.$('[data-action="tab"][data-tab="log"]'));
-  app.click(app.$('[data-action="import-plan"]'));
-  app.click(app.$('[data-action="save-session"]'));
+  app.click(app.$('[data-action="open-session"]'));
+  app.click(app.$('[data-role="import-plan"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.fitness.sessions.length, 0);
+  assert.ok(app.$('#modal-root .modal'), '未带入动作时弹窗保持打开');
 });
 
 test('删除训练记录需确认', async (t) => {

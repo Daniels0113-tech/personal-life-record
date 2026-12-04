@@ -21,13 +21,15 @@ test('记录食物并自动汇总热量', (t) => {
   t.after(() => app.close());
   app.Router.go('diet');
 
-  app.$('#diet-name-breakfast').value = '鸡蛋';
-  app.$('#diet-kcal-breakfast').value = '100';
-  app.click(app.$('[data-action="add-food"][data-meal="breakfast"]'));
+  app.click(app.$('[data-action="open-food"][data-meal="breakfast"]'));
+  app.$('#food-name').value = '鸡蛋';
+  app.$('#food-kcal').value = '100';
+  app.click(app.$('[data-role="ok"]'));
 
-  app.$('#diet-name-lunch').value = '米饭';
-  app.$('#diet-kcal-lunch').value = '200';
-  app.click(app.$('[data-action="add-food"][data-meal="lunch"]'));
+  app.click(app.$('[data-action="open-food"][data-meal="lunch"]'));
+  app.$('#food-name').value = '米饭';
+  app.$('#food-kcal').value = '200';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.diet.daily.length, 1);
   const rec = app.DB.state.diet.daily[0];
@@ -43,8 +45,9 @@ test('热量可留空', (t) => {
   t.after(() => app.close());
   app.Router.go('diet');
 
-  app.$('#diet-name-dinner').value = '青菜';
-  app.click(app.$('[data-action="add-food"][data-meal="dinner"]'));
+  app.click(app.$('[data-action="open-food"][data-meal="dinner"]'));
+  app.$('#food-name').value = '青菜';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.diet.daily[0].dinner[0].kcal, '');
 });
@@ -54,11 +57,13 @@ test('非法热量拒绝添加', (t) => {
   t.after(() => app.close());
   app.Router.go('diet');
 
-  app.$('#diet-name-breakfast').value = '鸡蛋';
-  app.$('#diet-kcal-breakfast').value = 'abc';
-  app.click(app.$('[data-action="add-food"][data-meal="breakfast"]'));
+  app.click(app.$('[data-action="open-food"][data-meal="breakfast"]'));
+  app.$('#food-name').value = '鸡蛋';
+  app.$('#food-kcal').value = 'abc';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.diet.daily.length, 0);
+  assert.ok(app.$('#modal-root .modal'), '非法热量时弹窗保持打开');
 });
 
 test('空食物名不会添加', (t) => {
@@ -66,9 +71,11 @@ test('空食物名不会添加', (t) => {
   t.after(() => app.close());
   app.Router.go('diet');
 
-  app.$('#diet-name-breakfast').value = '   ';
-  app.click(app.$('[data-action="add-food"][data-meal="breakfast"]'));
+  app.click(app.$('[data-action="open-food"][data-meal="breakfast"]'));
+  app.$('#food-name').value = '   ';
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.diet.daily.length, 0);
+  assert.ok(app.$('#modal-root .modal'));
 });
 
 test('切换日期显示对应记录', (t) => {

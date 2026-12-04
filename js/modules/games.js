@@ -19,12 +19,8 @@
     var list = DB.state.games.wishlist;
     return '<div class="card">' +
       '<div class="card-head"><div><div class="card-title">想玩清单</div>' +
-        '<div class="card-sub">共 ' + list.length + ' 款</div></div></div>' +
-      '<div class="form-row" style="margin-bottom:12px">' +
-        '<input class="input grow" id="wish-name" placeholder="游戏名" maxlength="60">' +
-        '<input class="input" id="wish-platform" placeholder="平台" style="width:100px" maxlength="20">' +
-        '<button class="btn btn-primary" data-action="add-wish">添加</button>' +
-      '</div>' +
+        '<div class="card-sub">共 ' + list.length + ' 款</div></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="open-wish">添加想玩</button></div>' +
       (list.length
         ? '<div class="list">' + list.map(function (g) {
             return '<div class="list-item">' +
@@ -42,11 +38,8 @@
     var list = DB.state.games.playing;
     return '<div class="card">' +
       '<div class="card-head"><div><div class="card-title">在玩中</div>' +
-        '<div class="card-sub">共 ' + list.length + ' 款</div></div></div>' +
-      '<div class="form-row" style="margin-bottom:12px">' +
-        '<input class="input grow" id="playing-name" placeholder="游戏名" maxlength="60">' +
-        '<button class="btn btn-primary" data-action="add-playing">开始玩</button>' +
-      '</div>' +
+        '<div class="card-sub">共 ' + list.length + ' 款</div></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="open-playing">开始玩</button></div>' +
       (list.length
         ? '<div class="list">' + list.map(function (g) {
             var progress = Math.max(0, Math.min(100, Number(g.progress) || 0));
@@ -83,13 +76,8 @@
 
     return '<div class="card">' +
       '<div class="card-head"><div><div class="card-title">时长记录</div>' +
-        '<div class="card-sub">共 ' + sessions.length + ' 条</div></div></div>' +
-      '<div class="form-row" style="margin-bottom:12px">' +
-        '<input type="date" class="input" id="play-date" style="width:150px" value="' + U.todayStr() + '">' +
-        '<input class="input grow" id="play-game" placeholder="游戏名" maxlength="60">' +
-        '<input class="input" id="play-hours" placeholder="小时" style="width:72px">' +
-        '<button class="btn btn-primary" data-action="add-session">记录</button>' +
-      '</div>' +
+        '<div class="card-sub">共 ' + sessions.length + ' 条</div></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="open-session">记录时长</button></div>' +
       (sessions.length
         ? '<div class="list">' + sessions.map(function (s) {
             return '<div class="list-item">' +
@@ -111,70 +99,90 @@
       '</div>';
     root.onclick = onClick;
     root.onchange = onChange;
-    root.onkeydown = onKeyDown;
   }
 
-  function addWish() {
-    var input = document.getElementById('wish-name');
-    if (!input) return;
-    var name = input.value.trim();
-    if (!name) {
-      input.focus();
-      return;
-    }
-    var platform = document.getElementById('wish-platform');
-    DB.state.games.wishlist.push({
-      id: U.uid(),
-      name: name,
-      platform: platform ? platform.value.trim() : ''
+  function openWishModal() {
+    UI.openModal({
+      title: '添加想玩游戏',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">游戏名 *</label>' +
+          '<input class="input" id="wish-name" maxlength="60" placeholder="例如：塞尔达"></div>' +
+        '<div class="field"><label class="field-label">平台</label>' +
+          '<input class="input" id="wish-platform" maxlength="20" placeholder="选填，例如 Switch"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#wish-name').value.trim();
+        var platform = body.querySelector('#wish-platform').value.trim();
+        if (!name) {
+          UI.toast('请填写游戏名', 'error');
+          return false;
+        }
+        DB.state.games.wishlist.push({ id: U.uid(), name: name, platform: platform });
+        DB.save();
+        App.refresh();
+        UI.toast('已加入想玩清单', 'success');
+      }
     });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('wish-name');
-    if (next) next.focus();
   }
 
-  function addPlaying() {
-    var input = document.getElementById('playing-name');
-    if (!input) return;
-    var name = input.value.trim();
-    if (!name) {
-      input.focus();
-      return;
-    }
-    DB.state.games.playing.push({ id: U.uid(), name: name, progress: 0 });
-    DB.save();
-    App.refresh();
-  }
-
-  function addSession() {
-    var dateEl = document.getElementById('play-date');
-    var gameEl = document.getElementById('play-game');
-    var hoursEl = document.getElementById('play-hours');
-    if (!dateEl || !gameEl || !hoursEl) return;
-
-    var date = dateEl.value;
-    var game = gameEl.value.trim();
-    var hours = U.num(hoursEl.value, 0.1);
-    if (!date || !game) {
-      UI.toast('请填写日期和游戏名', 'error');
-      (!game ? gameEl : dateEl).focus();
-      return;
-    }
-    if (hours === null) {
-      UI.toast('时长需为大于 0 的数字', 'error');
-      hoursEl.focus();
-      return;
-    }
-    DB.state.games.playSessions.push({
-      id: U.uid(),
-      date: date,
-      game: game,
-      hours: hours
+  function openPlayingModal() {
+    UI.openModal({
+      title: '开始玩游戏',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">游戏名 *</label>' +
+          '<input class="input" id="playing-name" maxlength="60" placeholder="例如：原神"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#playing-name').value.trim();
+        if (!name) {
+          UI.toast('请填写游戏名', 'error');
+          return false;
+        }
+        DB.state.games.playing.push({ id: U.uid(), name: name, progress: 0 });
+        DB.save();
+        App.refresh();
+        UI.toast('已加入在玩', 'success');
+      }
     });
-    DB.save();
-    App.refresh();
-    UI.toast('已记录', 'success');
+  }
+
+  function openSessionModal() {
+    UI.openModal({
+      title: '记录游戏时长',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">日期 *</label>' +
+          '<input type="date" class="input" id="play-date" value="' + U.todayStr() + '"></div>' +
+        '<div class="field"><label class="field-label">游戏名 *</label>' +
+          '<input class="input" id="play-game" maxlength="60" placeholder="例如：原神"></div>' +
+        '<div class="field"><label class="field-label">时长（小时）*</label>' +
+          '<input class="input" id="play-hours" placeholder="例如：1.5"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var date = body.querySelector('#play-date').value;
+        var game = body.querySelector('#play-game').value.trim();
+        var hours = U.num(body.querySelector('#play-hours').value, 0.1);
+        if (!date || !game) {
+          UI.toast('请填写日期和游戏名', 'error');
+          return false;
+        }
+        if (hours === null) {
+          UI.toast('时长需为大于 0 的数字', 'error');
+          return false;
+        }
+        DB.state.games.playSessions.push({
+          id: U.uid(),
+          date: date,
+          game: game,
+          hours: hours
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('已记录', 'success');
+      }
+    });
   }
 
   function onClick(e) {
@@ -183,12 +191,12 @@
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
 
-    if (action === 'add-wish') {
-      addWish();
-    } else if (action === 'add-playing') {
-      addPlaying();
-    } else if (action === 'add-session') {
-      addSession();
+    if (action === 'open-wish') {
+      openWishModal();
+    } else if (action === 'open-playing') {
+      openPlayingModal();
+    } else if (action === 'open-session') {
+      openSessionModal();
     } else if (action === 'start-playing') {
       var wish = DB.state.games.wishlist.find(function (g) { return g.id === id; });
       if (!wish) return;
@@ -248,20 +256,6 @@
       game.progress = val === null ? 0 : Math.round(val);
       DB.save();
       App.refresh();
-    }
-  }
-
-  function onKeyDown(e) {
-    if (!e.target || e.key !== 'Enter' || e.isComposing) return;
-    if (e.target.id === 'wish-name') {
-      e.preventDefault();
-      addWish();
-    } else if (e.target.id === 'playing-name') {
-      e.preventDefault();
-      addPlaying();
-    } else if (e.target.id === 'play-hours') {
-      e.preventDefault();
-      addSession();
     }
   }
 

@@ -79,9 +79,8 @@
             }).join('') +
           '</div>' +
           '<div style="margin-top:12px">' + recordsHtml(item) + '</div>' +
-          '<div class="form-row" style="margin-top:12px">' +
-            '<input class="input grow" id="record-input" data-id="' + item.id + '" placeholder="追加一条咨询记录，回车保存" maxlength="300">' +
-            '<button class="btn btn-primary" data-action="add-record" data-id="' + item.id + '">记录</button>' +
+          '<div style="margin-top:12px">' +
+            '<button class="btn btn-primary btn-sm" data-action="open-record" data-id="' + item.id + '">追加记录</button>' +
           '</div>'
         : '') +
       '</div>';
@@ -99,17 +98,15 @@
               '<div class="card-sub">共 ' + allCount + ' 条，待处理 ' +
                 DB.state.consulting.filter(function (c) { return c.status === 'pending'; }).length + ' 条</div>' +
             '</div>' +
-            '<div class="tabs">' +
-              FILTERS.map(function (f) {
-                return '<button class="tab' + (local.filter === f.key ? ' active' : '') +
-                  '" data-action="filter" data-filter="' + f.key + '">' + f.label + '</button>';
-              }).join('') +
+            '<div class="row">' +
+              '<div class="tabs">' +
+                FILTERS.map(function (f) {
+                  return '<button class="tab' + (local.filter === f.key ? ' active' : '') +
+                    '" data-action="filter" data-filter="' + f.key + '">' + f.label + '</button>';
+                }).join('') +
+              '</div>' +
+              '<button class="btn btn-primary btn-sm" data-action="open-consult">新增咨询</button>' +
             '</div>' +
-          '</div>' +
-          '<div class="form-row" style="margin-bottom:14px">' +
-            '<input class="input" id="consult-client" placeholder="客户名" style="width:160px" maxlength="40">' +
-            '<input class="input grow" id="consult-issue" placeholder="问题描述" maxlength="200">' +
-            '<button class="btn btn-primary" data-action="add-consult">新增咨询</button>' +
           '</div>' +
           (items.length
             ? '<div class="stack">' + items.map(consultCard).join('') + '</div>'
@@ -118,52 +115,69 @@
       '</div>';
 
     root.onclick = onClick;
-    root.onkeydown = onKeyDown;
   }
 
-  function addConsult() {
-    var clientEl = document.getElementById('consult-client');
-    var issueEl = document.getElementById('consult-issue');
-    if (!clientEl || !issueEl) return;
-    var client = clientEl.value.trim();
-    var issue = issueEl.value.trim();
-    if (!client || !issue) {
-      UI.toast('请填写客户名和问题描述', 'error');
-      (!client ? clientEl : issueEl).focus();
-      return;
-    }
-    var now = U.nowISO();
-    DB.state.consulting.push({
-      id: U.uid(),
-      client: client,
-      issue: issue,
-      status: 'pending',
-      createdAt: now,
-      updatedAt: now,
-      records: []
+  function openConsultModal() {
+    UI.openModal({
+      title: '新增咨询',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">客户名 *</label>' +
+          '<input class="input" id="consult-client" maxlength="40" placeholder="例如：张先生"></div>' +
+        '<div class="field"><label class="field-label">问题描述 *</label>' +
+          '<textarea class="textarea" id="consult-issue" rows="3" maxlength="200" ' +
+            'placeholder="客户咨询了什么问题"></textarea></div>' +
+        '</div>',
+      onOk: function (body) {
+        var client = body.querySelector('#consult-client').value.trim();
+        var issue = body.querySelector('#consult-issue').value.trim();
+        if (!client || !issue) {
+          UI.toast('请填写客户名和问题描述', 'error');
+          return false;
+        }
+        var now = U.nowISO();
+        DB.state.consulting.push({
+          id: U.uid(),
+          client: client,
+          issue: issue,
+          status: 'pending',
+          createdAt: now,
+          updatedAt: now,
+          records: []
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('咨询已添加', 'success');
+      }
     });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('consult-issue');
-    if (next) next.focus();
   }
 
-  function addRecord(id) {
+  function openRecordModal(id) {
     var item = findItem(id);
-    var input = document.getElementById('record-input');
-    if (!item || !input) return;
-    var content = input.value.trim();
-    if (!content) {
-      input.focus();
-      return;
-    }
-    item.records = item.records || [];
-    item.records.push({ id: U.uid(), time: U.nowISO(), content: content });
-    item.updatedAt = U.nowISO();
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('record-input');
-    if (next) next.focus();
+    if (!item) return;
+    UI.openModal({
+      title: '追加咨询记录',
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="small muted">' + U.esc(item.client + ' · ' + item.issue) + '</div>' +
+        '<div class="field"><label class="field-label">记录内容 *</label>' +
+          '<textarea class="textarea" id="record-text" rows="4" maxlength="300" ' +
+            'placeholder="这次沟通了什么"></textarea></div>' +
+        '</div>',
+      onOk: function (body) {
+        var content = body.querySelector('#record-text').value.trim();
+        if (!content) {
+          UI.toast('请填写记录内容', 'error');
+          return false;
+        }
+        item.records = item.records || [];
+        item.records.push({ id: U.uid(), time: U.nowISO(), content: content });
+        item.updatedAt = U.nowISO();
+        DB.save();
+        App.refresh();
+        UI.toast('记录已追加', 'success');
+      }
+    });
   }
 
   function onClick(e) {
@@ -172,8 +186,8 @@
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
 
-    if (action === 'add-consult') {
-      addConsult();
+    if (action === 'open-consult') {
+      openConsultModal();
     } else if (action === 'filter') {
       local.filter = el.getAttribute('data-filter') || 'all';
       App.refresh();
@@ -189,8 +203,8 @@
       item.updatedAt = U.nowISO();
       DB.save();
       App.refresh();
-    } else if (action === 'add-record') {
-      addRecord(id);
+    } else if (action === 'open-record') {
+      openRecordModal(id);
     } else if (action === 'del-consult') {
       var target = findItem(id);
       if (!target) return;
@@ -207,17 +221,6 @@
         App.refresh();
         UI.toast('已删除', 'success');
       });
-    }
-  }
-
-  function onKeyDown(e) {
-    if (!e.target || e.key !== 'Enter' || e.isComposing) return;
-    if (e.target.id === 'record-input') {
-      e.preventDefault();
-      addRecord(e.target.getAttribute('data-id'));
-    } else if (e.target.id === 'consult-issue') {
-      e.preventDefault();
-      addConsult();
     }
   }
 

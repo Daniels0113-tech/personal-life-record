@@ -21,9 +21,11 @@ test('想玩游戏可转为在玩', (t) => {
   t.after(() => app.close());
   app.Router.go('games');
 
+  app.click(app.$('[data-action="open-wish"]'));
+  assert.ok(app.$('#wish-name'), '应弹出添加想玩窗口');
   app.$('#wish-name').value = '塞尔达';
   app.$('#wish-platform').value = 'Switch';
-  app.click(app.$('[data-action="add-wish"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.games.wishlist.length, 1);
   assert.ok(app.$('#view').textContent.includes('塞尔达'));
@@ -92,9 +94,10 @@ test('记录时长并汇总本周与累计', (t) => {
   assert.ok(app.$('#view').textContent.includes('本周 2 小时'));
   assert.ok(app.$('#view').textContent.includes('累计 5 小时'));
 
+  app.click(app.$('[data-action="open-session"]'));
   app.$('#play-game').value = '塞尔达';
   app.$('#play-hours').value = '1.5';
-  app.click(app.$('[data-action="add-session"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.games.playSessions.length, 3);
   assert.ok(app.$('#view').textContent.includes('累计 6.5 小时'));
@@ -105,13 +108,16 @@ test('非法时长拒绝记录', (t) => {
   t.after(() => app.close());
   app.Router.go('games');
 
+  app.click(app.$('[data-action="open-session"]'));
   app.$('#play-game').value = '原神';
+
   app.$('#play-hours').value = 'abc';
-  app.click(app.$('[data-action="add-session"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.games.playSessions.length, 0);
+  assert.ok(app.$('#modal-root .modal'), '非法时长时弹窗保持打开');
 
   app.$('#play-hours').value = '0';
-  app.click(app.$('[data-action="add-session"]'));
+  app.click(app.$('[data-role="ok"]'));
   assert.equal(app.DB.state.games.playSessions.length, 0);
 });
 

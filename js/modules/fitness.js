@@ -5,7 +5,7 @@
   var U = window.U;
   var UI = window.UI;
 
-  var local = { tab: 'plan', draft: null, expanded: {} };
+  var local = { tab: 'plan', expanded: {} };
 
   function todayKey() {
     return U.weekKeyOf(U.todayStr());
@@ -36,12 +36,7 @@
           }).join('')
           : '<div class="small muted" style="padding:2px 0">—</div>') +
         '<div class="day-add">' +
-          '<input class="input" id="fit-name-' + key + '" placeholder="动作" maxlength="30">' +
-          '<div class="row" style="gap:4px">' +
-            '<input class="input" id="fit-sets-' + key + '" placeholder="组数" style="width:50%">' +
-            '<input class="input" id="fit-reps-' + key + '" placeholder="次数" style="width:50%">' +
-          '</div>' +
-          '<button class="btn btn-sm btn-primary" data-action="add-day-item" data-day="' + key + '">添加</button>' +
+          '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">添加动作</button>' +
         '</div>' +
         '</div>';
     }).join('');
@@ -57,23 +52,6 @@
       '</div>' +
       '<div class="week-grid">' + cols + '</div>' +
       '</div>';
-  }
-
-  function draftHtml() {
-    if (!local.draft || !local.draft.length) {
-      return '<div class="small muted" style="margin:10px 0">选择日期后点「带入当天周计划动作」，或先不带入直接保存空记录（不推荐）。</div>';
-    }
-    return '<div class="list" style="margin:12px 0">' + local.draft.map(function (it, idx) {
-      return '<div class="list-item">' +
-        '<span class="grow" style="font-size:12.5px">' + U.esc(it.name) + '</span>' +
-        '<input class="input" style="width:64px" data-draft-idx="' + idx + '" data-field="sets" ' +
-          'value="' + U.esc(it.sets) + '" placeholder="组数">' +
-        '<input class="input" style="width:64px" data-draft-idx="' + idx + '" data-field="reps" ' +
-          'value="' + U.esc(it.reps) + '" placeholder="次数">' +
-        '<input class="input" style="width:76px" data-draft-idx="' + idx + '" data-field="weight" ' +
-          'value="' + U.esc(it.weight) + '" placeholder="重量kg">' +
-        '</div>';
-    }).join('') + '</div>';
   }
 
   function sessionCard(session) {
@@ -102,107 +80,143 @@
     var sessions = DB.state.fitness.sessions.slice().sort(function (a, b) {
       return String(b.date || '').localeCompare(String(a.date || ''));
     });
-    return '<div class="stack">' +
-      '<div class="card">' +
-        '<div class="card-head">' +
-          '<div><div class="card-title">新增训练记录</div>' +
-            '<div class="card-sub">可从当天周计划一键带入动作</div></div>' +
+    return '<div class="card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">训练记录</div>' +
+          '<div class="card-sub">共 ' + sessions.length + ' 次</div></div>' +
+        '<div class="row">' +
           '<div class="tabs">' +
             '<button class="tab" data-action="tab" data-tab="plan">周计划</button>' +
             '<button class="tab active" data-action="tab" data-tab="log">训练记录</button>' +
           '</div>' +
+          '<button class="btn btn-primary btn-sm" data-action="open-session">添加训练记录</button>' +
         '</div>' +
-        '<div class="form-row">' +
-          '<input type="date" class="input" id="session-date" style="width:150px" value="' + U.todayStr() + '">' +
-          '<button class="btn btn-ghost" data-action="import-plan">带入当天周计划动作</button>' +
-          '<button class="btn btn-primary" data-action="save-session">保存训练记录</button>' +
-        '</div>' +
-        draftHtml() +
-        '</div>' +
-      '<div class="card">' +
-        '<div class="card-head"><div><div class="card-title">训练记录</div>' +
-          '<div class="card-sub">共 ' + sessions.length + ' 次</div></div></div>' +
-        (sessions.length
-          ? '<div class="list">' + sessions.map(sessionCard).join('') + '</div>'
-          : UI.empty('还没有训练记录', '完成一次训练后记下来')) +
-        '</div>' +
+      '</div>' +
+      (sessions.length
+        ? '<div class="list">' + sessions.map(sessionCard).join('') + '</div>'
+        : UI.empty('还没有训练记录', '完成一次训练后记下来')) +
       '</div>';
   }
 
   function render(root) {
-    root.innerHTML = '<div>' +
-      (local.tab === 'plan' ? planTab() : logTab()) +
-      '</div>';
+    root.innerHTML = local.tab === 'plan' ? planTab() : logTab();
     root.onclick = onClick;
-    root.onchange = onChange;
-    root.onkeydown = onKeyDown;
   }
 
-  function addDayItem(key) {
-    var nameEl = document.getElementById('fit-name-' + key);
-    if (!nameEl) return;
-    var name = nameEl.value.trim();
-    if (!name) {
-      nameEl.focus();
-      return;
-    }
-    var setsEl = document.getElementById('fit-sets-' + key);
-    var repsEl = document.getElementById('fit-reps-' + key);
-    DB.state.fitness.weeklyPlan[key].push({
-      id: U.uid(),
-      name: name,
-      sets: setsEl ? setsEl.value.trim() : '',
-      reps: repsEl ? repsEl.value.trim() : ''
-    });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('fit-name-' + key);
-    if (next) next.focus();
-  }
-
-  function importPlan() {
-    var dateEl = document.getElementById('session-date');
-    var date = dateEl ? dateEl.value : U.todayStr();
-    var key = U.weekKeyOf(date);
-    var items = DB.state.fitness.weeklyPlan[key] || [];
-    if (!items.length) {
-      UI.toast('当天还没有周计划动作', 'error');
-      return;
-    }
-    local.draft = items.map(function (it) {
-      return { name: it.name, sets: it.sets || '', reps: it.reps || '', weight: '' };
-    });
-    App.refresh();
-  }
-
-  function saveSession() {
-    if (!local.draft || !local.draft.length) {
-      UI.toast('请先带入周计划动作', 'error');
-      return;
-    }
-    var dateEl = document.getElementById('session-date');
-    var date = dateEl ? dateEl.value : U.todayStr();
-    if (!date) {
-      UI.toast('请选择训练日期', 'error');
-      return;
-    }
-    DB.state.fitness.sessions.push({
-      id: U.uid(),
-      date: date,
-      items: local.draft.map(function (it) {
-        return {
+  function openDayItemModal(key) {
+    UI.openModal({
+      title: '添加训练动作 · ' + U.weekLabels[key],
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">动作名称 *</label>' +
+          '<input class="input" id="day-name" maxlength="30" placeholder="例如：深蹲"></div>' +
+        '<div class="row" style="gap:10px;align-items:flex-start">' +
+          '<div class="field grow"><label class="field-label">组数</label>' +
+            '<input class="input" id="day-sets" placeholder="例如：4"></div>' +
+          '<div class="field grow"><label class="field-label">次数</label>' +
+            '<input class="input" id="day-reps" placeholder="例如：10"></div>' +
+        '</div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#day-name').value.trim();
+        var sets = body.querySelector('#day-sets').value.trim();
+        var reps = body.querySelector('#day-reps').value.trim();
+        if (!name) {
+          UI.toast('请填写动作名称', 'error');
+          return false;
+        }
+        DB.state.fitness.weeklyPlan[key].push({
           id: U.uid(),
-          name: it.name,
-          sets: it.sets,
-          reps: it.reps,
-          weight: it.weight
-        };
-      })
+          name: name,
+          sets: sets,
+          reps: reps
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('动作已添加', 'success');
+      }
     });
-    local.draft = null;
-    DB.save();
-    App.refresh();
-    UI.toast('训练记录已保存', 'success');
+  }
+
+  function openSessionModal() {
+    var draft = [];
+    var bodyHtml =
+      '<div class="modal-form">' +
+        '<div class="row" style="align-items:flex-end;gap:10px">' +
+          '<div class="field grow"><label class="field-label">日期 *</label>' +
+            '<input type="date" class="input" id="session-date" value="' + U.todayStr() + '"></div>' +
+          '<button class="btn btn-ghost" data-role="import-plan">带入当天周计划动作</button>' +
+        '</div>' +
+        '<div id="session-draft"></div>' +
+        '<div class="small muted">带入后填写实际组数、次数与重量，再保存。</div>' +
+      '</div>';
+
+    var modal = UI.openModal({
+      title: '添加训练记录',
+      okText: '保存',
+      bodyHtml: bodyHtml,
+      onOk: function (body) {
+        var date = body.querySelector('#session-date').value;
+        var rows = body.querySelectorAll('.session-draft-row');
+        if (!date) {
+          UI.toast('请选择训练日期', 'error');
+          return false;
+        }
+        if (!rows.length) {
+          UI.toast('请先带入当天周计划动作', 'error');
+          return false;
+        }
+        var items = [];
+        Array.prototype.forEach.call(rows, function (row) {
+          items.push({
+            id: U.uid(),
+            name: row.getAttribute('data-name') || '',
+            sets: row.querySelector('[data-field="sets"]').value.trim(),
+            reps: row.querySelector('[data-field="reps"]').value.trim(),
+            weight: row.querySelector('[data-field="weight"]').value.trim()
+          });
+        });
+        DB.state.fitness.sessions.push({ id: U.uid(), date: date, items: items });
+        DB.save();
+        App.refresh();
+        UI.toast('训练记录已保存', 'success');
+      }
+    });
+
+    if (!modal) return;
+
+    function renderDraft() {
+      var box = modal.body.querySelector('#session-draft');
+      if (!box) return;
+      if (!draft.length) {
+        box.innerHTML = '<div class="small muted" style="margin:10px 0">还没有动作，点击上方按钮带入。</div>';
+        return;
+      }
+      box.innerHTML = '<div class="list" style="margin:10px 0">' + draft.map(function (it) {
+        return '<div class="session-draft-row list-item" data-name="' + U.esc(it.name) + '">' +
+          '<span class="grow" style="font-size:12.5px">' + U.esc(it.name) + '</span>' +
+          '<input class="input" style="width:62px" data-field="sets" value="' + U.esc(it.sets) + '" placeholder="组数">' +
+          '<input class="input" style="width:62px" data-field="reps" value="' + U.esc(it.reps) + '" placeholder="次数">' +
+          '<input class="input" style="width:74px" data-field="weight" value="' + U.esc(it.weight) + '" placeholder="重量kg">' +
+          '</div>';
+      }).join('') + '</div>';
+    }
+
+    renderDraft();
+
+    modal.body.querySelector('[data-role="import-plan"]').addEventListener('click', function () {
+      var dateEl = modal.body.querySelector('#session-date');
+      var key = U.weekKeyOf(dateEl ? dateEl.value : U.todayStr());
+      var plan = DB.state.fitness.weeklyPlan[key] || [];
+      if (!plan.length) {
+        UI.toast('当天还没有周计划动作', 'error');
+        return;
+      }
+      draft = plan.map(function (it) {
+        return { name: it.name, sets: it.sets || '', reps: it.reps || '', weight: '' };
+      });
+      renderDraft();
+    });
   }
 
   function onClick(e) {
@@ -213,10 +227,11 @@
 
     if (action === 'tab') {
       local.tab = el.getAttribute('data-tab') === 'log' ? 'log' : 'plan';
-      if (local.tab === 'log') local.draft = local.draft || null;
       App.refresh();
-    } else if (action === 'add-day-item') {
-      addDayItem(el.getAttribute('data-day'));
+    } else if (action === 'open-day-item') {
+      openDayItemModal(el.getAttribute('data-day'));
+    } else if (action === 'open-session') {
+      openSessionModal();
     } else if (action === 'del-day-item') {
       var key = el.getAttribute('data-day');
       var list = DB.state.fitness.weeklyPlan[key] || [];
@@ -233,10 +248,6 @@
         DB.save();
         App.refresh();
       });
-    } else if (action === 'import-plan') {
-      importPlan();
-    } else if (action === 'save-session') {
-      saveSession();
     } else if (action === 'toggle-session') {
       local.expanded[id] = !local.expanded[id];
       App.refresh();
@@ -254,25 +265,6 @@
         DB.save();
         App.refresh();
       });
-    }
-  }
-
-  function onChange(e) {
-    var el = e.target;
-    if (!el || !el.getAttribute) return;
-    var field = el.getAttribute('data-field');
-    var idx = el.getAttribute('data-draft-idx');
-    if (field && idx != null && local.draft && local.draft[Number(idx)]) {
-      local.draft[Number(idx)][field] = el.value.trim();
-    }
-  }
-
-  function onKeyDown(e) {
-    if (!e.target || e.key !== 'Enter' || e.isComposing) return;
-    var id = e.target.id || '';
-    if (id.indexOf('fit-name-') === 0) {
-      e.preventDefault();
-      addDayItem(id.replace('fit-name-', ''));
     }
   }
 

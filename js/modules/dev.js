@@ -79,9 +79,8 @@
           ? project.milestones.map(milestoneRow).join('')
           : '<div class="small muted" style="padding:4px 0">还没有里程碑，先添加一个。</div>') +
       '</div>' +
-      '<div class="form-row" style="margin-top:12px">' +
-        '<input class="input grow" id="milestone-input" placeholder="新里程碑，回车添加" maxlength="80">' +
-        '<button class="btn btn-primary" data-action="add-milestone">添加</button>' +
+      '<div style="margin-top:12px">' +
+        '<button class="btn btn-primary btn-sm" data-action="open-milestone">添加里程碑</button>' +
       '</div>' +
       '</div>';
   }
@@ -116,10 +115,7 @@
           '<div class="card">' +
             '<div class="card-head">' +
               '<div><div class="card-title">项目</div><div class="card-sub">共 ' + projects.length + ' 个</div></div>' +
-            '</div>' +
-            '<div class="form-row" style="margin-bottom:12px">' +
-              '<input class="input grow" id="project-name" placeholder="新项目名称，回车创建" maxlength="60">' +
-              '<button class="btn btn-primary" data-action="add-project">新建</button>' +
+              '<button class="btn btn-primary btn-sm" data-action="open-project">新建项目</button>' +
             '</div>' +
             (projects.length
               ? '<div class="list">' + projects.map(projectRow).join('') + '</div>'
@@ -140,44 +136,58 @@
 
     root.onclick = onClick;
     root.onchange = onChange;
-    root.onkeydown = onKeyDown;
   }
 
   function findProject(id) {
     return DB.state.dev.projects.find(function (p) { return p.id === id; });
   }
 
-  function addProject() {
-    var input = document.getElementById('project-name');
-    if (!input) return;
-    var name = input.value.trim();
-    if (!name) {
-      input.focus();
-      return;
-    }
-    var project = { id: U.uid(), name: name, status: 'active', milestones: [] };
-    DB.state.dev.projects.push(project);
-    local.selectedId = project.id;
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('project-name');
-    if (next) next.focus();
+  function openProjectModal() {
+    UI.openModal({
+      title: '新建项目',
+      okText: '创建',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">项目名称 *</label>' +
+          '<input class="input" id="project-name" maxlength="60" placeholder="例如：生活记录应用"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#project-name').value.trim();
+        if (!name) {
+          UI.toast('请填写项目名称', 'error');
+          return false;
+        }
+        var project = { id: U.uid(), name: name, status: 'active', milestones: [] };
+        DB.state.dev.projects.push(project);
+        local.selectedId = project.id;
+        DB.save();
+        App.refresh();
+        UI.toast('项目已创建', 'success');
+      }
+    });
   }
 
-  function addMilestone() {
+  function openMilestoneModal() {
     var project = currentProject();
-    var input = document.getElementById('milestone-input');
-    if (!project || !input) return;
-    var title = input.value.trim();
-    if (!title) {
-      input.focus();
-      return;
-    }
-    project.milestones.push({ id: U.uid(), title: title, done: false });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('milestone-input');
-    if (next) next.focus();
+    if (!project) return;
+    UI.openModal({
+      title: '添加里程碑 · ' + project.name,
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">里程碑名称 *</label>' +
+          '<input class="input" id="milestone-title" maxlength="80" placeholder="例如：完成 PRD"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var title = body.querySelector('#milestone-title').value.trim();
+        if (!title) {
+          UI.toast('请填写里程碑名称', 'error');
+          return false;
+        }
+        project.milestones.push({ id: U.uid(), title: title, done: false });
+        DB.save();
+        App.refresh();
+        UI.toast('里程碑已添加', 'success');
+      }
+    });
   }
 
   function copyText(text) {
@@ -257,8 +267,8 @@
     var action = el.getAttribute('data-action');
     var id = el.getAttribute('data-id');
 
-    if (action === 'add-project') {
-      addProject();
+    if (action === 'open-project') {
+      openProjectModal();
     } else if (action === 'select-project') {
       local.selectedId = id;
       App.refresh();
@@ -278,8 +288,8 @@
         App.refresh();
         UI.toast('项目已删除', 'success');
       });
-    } else if (action === 'add-milestone') {
-      addMilestone();
+    } else if (action === 'open-milestone') {
+      openMilestoneModal();
     } else if (action === 'del-milestone') {
       var cur = currentProject();
       if (!cur) return;
@@ -345,17 +355,6 @@
       ms.done = !!el.checked;
       DB.save();
       App.refresh();
-    }
-  }
-
-  function onKeyDown(e) {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    if (e.target && e.target.id === 'project-name') {
-      e.preventDefault();
-      addProject();
-    } else if (e.target && e.target.id === 'milestone-input') {
-      e.preventDefault();
-      addMilestone();
     }
   }
 

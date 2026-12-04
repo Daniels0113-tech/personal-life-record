@@ -64,9 +64,10 @@ test('首页可新增快速备忘并持久化', (t) => {
   const app = createApp({ seed: baseSeed({}) });
   t.after(() => app.close());
 
-  const input = app.$('#memo-input');
-  input.value = '买牛奶';
-  app.pressEnter(input);
+  app.click(app.$('[data-action="open-memo"]'));
+  assert.ok(app.$('#memo-text'), '应弹出添加备忘窗口');
+  app.$('#memo-text').value = '买牛奶';
+  app.click(app.$('[data-role="ok"]'));
 
   assert.equal(app.DB.state.memos.length, 1);
   assert.equal(app.DB.state.memos[0].text, '买牛奶');

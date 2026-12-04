@@ -53,10 +53,8 @@
               '</div>';
           }).join('') + '</div>'
         : '<div class="small muted">还没有记录</div>') +
-      '<div class="form-row">' +
-        '<input class="input grow" id="diet-name-' + meal.key + '" placeholder="食物" maxlength="40">' +
-        '<input class="input" id="diet-kcal-' + meal.key + '" placeholder="kcal" style="width:70px">' +
-        '<button class="btn btn-sm btn-primary" data-action="add-food" data-meal="' + meal.key + '">添加</button>' +
+      '<div class="row" style="justify-content:flex-end">' +
+        '<button class="btn btn-sm btn-primary" data-action="open-food" data-meal="' + meal.key + '">添加食物</button>' +
       '</div>' +
       '</div>';
   }
@@ -117,37 +115,45 @@
     root.innerHTML = local.tab === 'menu' ? menuTab() : dailyTab();
     root.onclick = onClick;
     root.onchange = onChange;
-    root.onkeydown = onKeyDown;
   }
 
-  function addFood(mealKey) {
-    var nameEl = document.getElementById('diet-name-' + mealKey);
-    var kcalEl = document.getElementById('diet-kcal-' + mealKey);
-    if (!nameEl) return;
-    var name = nameEl.value.trim();
-    if (!name) {
-      nameEl.focus();
-      return;
-    }
-    var kcal = null;
-    if (kcalEl && kcalEl.value.trim() !== '') {
-      kcal = U.num(kcalEl.value, 0);
-      if (kcal === null) {
-        UI.toast('热量需为不小于 0 的数字', 'error');
-        kcalEl.focus();
-        return;
+  function openFoodModal(mealKey) {
+    var meal = MEALS.find(function (m) { return m.key === mealKey; }) || MEALS[0];
+    UI.openModal({
+      title: '添加食物 · ' + meal.label,
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="field"><label class="field-label">食物名称 *</label>' +
+          '<input class="input" id="food-name" maxlength="40" placeholder="例如：鸡蛋"></div>' +
+        '<div class="field"><label class="field-label">热量（kcal，选填）</label>' +
+          '<input class="input" id="food-kcal" placeholder="例如：100"></div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#food-name').value.trim();
+        var kcalValue = body.querySelector('#food-kcal').value.trim();
+        if (!name) {
+          UI.toast('请填写食物名称', 'error');
+          return false;
+        }
+        var kcal = null;
+        if (kcalValue !== '') {
+          kcal = U.num(kcalValue, 0);
+          if (kcal === null) {
+            UI.toast('热量需为不小于 0 的数字', 'error');
+            return false;
+          }
+        }
+        var rec = getRecord(local.date, true);
+        rec[mealKey].push({
+          id: U.uid(),
+          name: name,
+          kcal: kcal === null ? '' : kcal
+        });
+        DB.save();
+        App.refresh();
+        UI.toast('已添加', 'success');
       }
-    }
-    var rec = getRecord(local.date, true);
-    rec[mealKey].push({
-      id: U.uid(),
-      name: name,
-      kcal: kcal === null ? '' : kcal
     });
-    DB.save();
-    App.refresh();
-    var next = document.getElementById('diet-name-' + mealKey);
-    if (next) next.focus();
   }
 
   function onClick(e) {
@@ -158,8 +164,8 @@
     if (action === 'tab') {
       local.tab = el.getAttribute('data-tab') === 'menu' ? 'menu' : 'daily';
       App.refresh();
-    } else if (action === 'add-food') {
-      addFood(el.getAttribute('data-meal'));
+    } else if (action === 'open-food') {
+      openFoodModal(el.getAttribute('data-meal'));
     } else if (action === 'del-food') {
       var mealKey = el.getAttribute('data-meal');
       var id = el.getAttribute('data-id');
@@ -199,15 +205,6 @@
       }
       DB.state.diet.weeklyMenu[day][meal] = el.value;
       DB.save();
-    }
-  }
-
-  function onKeyDown(e) {
-    if (!e.target || e.key !== 'Enter' || e.isComposing) return;
-    var id = e.target.id || '';
-    if (id.indexOf('diet-name-') === 0) {
-      e.preventDefault();
-      addFood(id.replace('diet-name-', ''));
     }
   }
 

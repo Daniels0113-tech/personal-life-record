@@ -29,18 +29,21 @@ test('模块数据变化后首页摘要同步更新', (t) => {
   t.after(() => app.close());
 
   app.Router.go('consulting');
+  app.click(app.$('[data-action="open-consult"]'));
   app.$('#consult-client').value = '王女士';
   app.$('#consult-issue').value = '预算规划';
-  app.click(app.$('[data-action="add-consult"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   app.Router.go('media');
+  app.click(app.$('[data-action="open-idea"]'));
   app.$('#idea-title').value = '新选题';
   app.$('#idea-platform').value = '公众号';
-  app.click(app.$('[data-action="add-idea"]'));
+  app.click(app.$('[data-role="ok"]'));
 
   app.Router.go('games');
+  app.click(app.$('[data-action="open-wish"]'));
   app.$('#wish-name').value = '新游戏';
-  app.click(app.$('[data-action="add-wish"]'));
+  app.click(app.$('[data-role="ok"]'));
   app.click(app.$('[data-action="start-playing"]'));
 
   app.Router.go('home');
