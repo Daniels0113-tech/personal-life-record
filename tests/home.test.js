@@ -177,3 +177,54 @@ test('首页勾选待办与今日计划同步', (t) => {
   app.Router.go('plan');
   assert.ok(app.$('.task-check').checked, '今日计划中应显示为已完成');
 });
+
+test('首页合并今日单日训练与每周计划', (t) => {
+  const key = weekKey();
+  const weeklyPlan = {};
+  weeklyPlan[key] = [{ id: 'w1', name: '深蹲', sets: '4', reps: '10' }];
+  const app = createApp({
+    seed: baseSeed({
+      fitness: {
+        weeklyPlan: weeklyPlan,
+        dayPlans: [{
+          id: 'd1',
+          date: localDate(),
+          items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }]
+        }],
+        skippedDates: [],
+        sessions: []
+      }
+    })
+  });
+  t.after(() => app.close());
+
+  const text = app.$('#view').textContent.replace(/\s+/g, ' ');
+  assert.ok(text.includes('俯卧撑'), '应显示今日单日训练');
+  assert.ok(text.includes('深蹲'), '应显示今日每周计划');
+});
+
+test('首页遵循今日训练跳过状态', (t) => {
+  const key = weekKey();
+  const weeklyPlan = {};
+  weeklyPlan[key] = [{ id: 'w1', name: '深蹲', sets: '4', reps: '10' }];
+  const app = createApp({
+    seed: baseSeed({
+      fitness: {
+        weeklyPlan: weeklyPlan,
+        dayPlans: [{
+          id: 'd1',
+          date: localDate(),
+          items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }]
+        }],
+        skippedDates: [localDate()],
+        sessions: []
+      }
+    })
+  });
+  t.after(() => app.close());
+
+  const text = app.$('#view').textContent.replace(/\s+/g, ' ');
+  assert.ok(text.includes('俯卧撑'), '单日训练仍应显示');
+  assert.ok(!text.includes('深蹲'), '被跳过的每周计划不应显示');
+  assert.ok(text.includes('每周计划已跳过'));
+});

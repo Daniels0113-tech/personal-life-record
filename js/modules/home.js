@@ -148,18 +148,29 @@
   }
 
   function fitnessCard() {
-    var key = U.weekKeyOf(U.todayStr());
-    var items = DB.state.fitness.weeklyPlan[key] || [];
-    var body = items.length
-      ? '<div class="small" style="margin-bottom:8px">' + U.weekLabels[key] + '训练安排</div>' +
+    var date = U.todayStr();
+    var key = U.weekKeyOf(date);
+    var dayPlan = (DB.state.fitness.dayPlans || []).find(function (p) { return p.date === date; });
+    var dayItems = dayPlan ? dayPlan.items : [];
+    var skipped = (DB.state.fitness.skippedDates || []).indexOf(date) !== -1;
+    var weeklyItems = skipped ? [] : (DB.state.fitness.weeklyPlan[key] || []);
+    var items = dayItems.concat(weeklyItems);
+    var body;
+    if (items.length) {
+      body = '<div class="small" style="margin-bottom:8px">' + U.weekLabels[key] + '训练安排</div>' +
         '<div class="row" style="flex-wrap:wrap">' +
         items.slice(0, 3).map(function (it) {
           return '<span class="tag tag-primary">' + U.esc(it.name) +
             (it.sets ? ' ' + U.esc(it.sets) + '组' : '') + '</span>';
         }).join('') +
         (items.length > 3 ? '<span class="tag">+' + (items.length - 3) + ' 项</span>' : '') +
-        '</div>'
-      : '<div class="small muted">今天没有安排训练</div>';
+        '</div>' +
+        (skipped ? '<div class="small muted" style="margin-top:8px">每周计划已跳过</div>' : '');
+    } else if (skipped) {
+      body = '<div class="small muted">今天已跳过训练</div>';
+    } else {
+      body = '<div class="small muted">今天没有安排训练</div>';
+    }
     return card({ title: '健身计划', sub: '今日安排', nav: 'fitness', body: body });
   }
 
