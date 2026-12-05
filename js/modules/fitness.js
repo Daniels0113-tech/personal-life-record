@@ -77,7 +77,12 @@
       '<div class="card-head">' +
         '<div><div class="card-title">' + U.esc(date) + ' · ' + U.weekLabels[key] + '</div>' +
           '<div class="card-sub">单日训练与每周计划分开保存</div></div>' +
-        '<button class="btn btn-primary btn-sm" data-action="open-day-plan-item" data-date="' + date + '">添加当天训练</button>' +
+        '<div class="row">' +
+          (allPlanItems(date).length
+            ? '<button class="btn btn-sm btn-ghost" data-action="open-session-for-day" data-date="' + date + '">记录训练</button>'
+            : '') +
+          '<button class="btn btn-primary btn-sm" data-action="open-day-plan-item" data-date="' + date + '">添加当天训练</button>' +
+        '</div>' +
       '</div>' +
       '<div class="day-plan-block">' +
         '<div class="day-plan-head"><b>仅此一天</b><span class="tag">单日</span></div>' +
@@ -86,8 +91,12 @@
             return '<div class="day-item">' +
               '<span style="word-break:break-word">' + U.esc(it.name) +
                 (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
-              '<button class="icon-btn danger" data-action="del-day-plan-item" data-date="' + date +
-                '" data-id="' + it.id + '" title="删除">×</button>' +
+              '<div class="row" style="gap:2px">' +
+                '<button class="icon-btn" data-action="edit-day-plan-item" data-date="' + date +
+                  '" data-id="' + it.id + '" title="修改">编辑</button>' +
+                '<button class="icon-btn danger" data-action="del-day-plan-item" data-date="' + date +
+                  '" data-id="' + it.id + '" title="删除">删除</button>' +
+              '</div>' +
               '</div>';
           }).join('') + '</div>'
           : '<div class="small muted">还没有单日训练，添加后只影响这一天。</div>') +
@@ -109,8 +118,12 @@
             return '<div class="day-item">' +
               '<span style="word-break:break-word">' + U.esc(it.name) +
                 (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
-              '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
-                '" data-id="' + it.id + '" title="删除">×</button>' +
+              '<div class="row" style="gap:2px">' +
+                '<button class="icon-btn" data-action="edit-day-item" data-day="' + key +
+                  '" data-id="' + it.id + '" title="修改">编辑</button>' +
+                '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
+                  '" data-id="' + it.id + '" title="删除">删除</button>' +
+              '</div>' +
               '</div>';
           }).join('') + '</div>'
           : '<div class="small muted">这一天还没有固定训练。</div>') +
@@ -209,18 +222,22 @@
     root.onclick = onClick;
   }
 
-  function openDayItemModal(key) {
+  function openDayItemModal(key, item) {
     UI.openModal({
-      title: '添加训练动作 · ' + U.weekLabels[key],
+      title: (item ? '修改训练动作 · ' : '添加训练动作 · ') + U.weekLabels[key],
       okText: '保存',
       bodyHtml: '<div class="modal-form">' +
+        '<div class="small muted" style="margin-bottom:10px">此动作会应用到所有' + U.weekLabels[key] + '。</div>' +
         '<div class="field"><label class="field-label">动作名称 *</label>' +
-          '<input class="input" id="day-name" maxlength="30" placeholder="例如：深蹲"></div>' +
+          '<input class="input" id="day-name" maxlength="30" placeholder="例如：深蹲" value="' +
+            U.esc(item ? item.name : '') + '"></div>' +
         '<div class="row" style="gap:10px;align-items:flex-start">' +
           '<div class="field grow"><label class="field-label">组数</label>' +
-            '<input class="input" id="day-sets" placeholder="例如：4"></div>' +
+            '<input class="input" id="day-sets" placeholder="例如：4" value="' +
+              U.esc(item ? item.sets : '') + '"></div>' +
           '<div class="field grow"><label class="field-label">次数</label>' +
-            '<input class="input" id="day-reps" placeholder="例如：10"></div>' +
+            '<input class="input" id="day-reps" placeholder="例如：10" value="' +
+              U.esc(item ? item.reps : '') + '"></div>' +
         '</div>' +
         '</div>',
       onOk: function (body) {
@@ -231,32 +248,41 @@
           UI.toast('请填写动作名称', 'error');
           return false;
         }
-        DB.state.fitness.weeklyPlan[key].push({
-          id: U.uid(),
-          name: name,
-          sets: sets,
-          reps: reps
-        });
+        if (item) {
+          item.name = name;
+          item.sets = sets;
+          item.reps = reps;
+        } else {
+          DB.state.fitness.weeklyPlan[key].push({
+            id: U.uid(),
+            name: name,
+            sets: sets,
+            reps: reps
+          });
+        }
         DB.save();
         App.refresh();
-        UI.toast('动作已添加', 'success');
+        UI.toast(item ? '动作已更新' : '动作已添加', 'success');
       }
     });
   }
 
-  function openDayPlanModal(date) {
+  function openDayPlanModal(date, item) {
     UI.openModal({
-      title: '添加当天训练 · ' + date,
+      title: (item ? '修改当天训练 · ' : '添加当天训练 · ') + date,
       okText: '保存',
       bodyHtml: '<div class="modal-form">' +
-        '<div class="small muted" style="margin-bottom:10px">仅添加到 ' + U.esc(date) + '，不会影响其他日期。</div>' +
+        '<div class="small muted" style="margin-bottom:10px">仅影响 ' + U.esc(date) + '，不会改变每周计划。</div>' +
         '<div class="field"><label class="field-label">动作名称 *</label>' +
-          '<input class="input" id="day-plan-name" maxlength="30" placeholder="例如：俯卧撑"></div>' +
+          '<input class="input" id="day-plan-name" maxlength="30" placeholder="例如：俯卧撑" value="' +
+            U.esc(item ? item.name : '') + '"></div>' +
         '<div class="row" style="gap:10px;align-items:flex-start">' +
           '<div class="field grow"><label class="field-label">组数</label>' +
-            '<input class="input" id="day-plan-sets" placeholder="例如：3"></div>' +
+            '<input class="input" id="day-plan-sets" placeholder="例如：3" value="' +
+              U.esc(item ? item.sets : '') + '"></div>' +
           '<div class="field grow"><label class="field-label">次数</label>' +
-            '<input class="input" id="day-plan-reps" placeholder="例如：12"></div>' +
+            '<input class="input" id="day-plan-reps" placeholder="例如：12" value="' +
+              U.esc(item ? item.reps : '') + '"></div>' +
         '</div>' +
         '</div>',
       onOk: function (body) {
@@ -267,26 +293,32 @@
           UI.toast('请填写动作名称', 'error');
           return false;
         }
-        var plan = dayPlanFor(date);
-        if (!plan) {
-          plan = { id: U.uid(), date: date, items: [] };
-          DB.state.fitness.dayPlans.push(plan);
+        if (item) {
+          item.name = name;
+          item.sets = sets;
+          item.reps = reps;
+        } else {
+          var plan = dayPlanFor(date);
+          if (!plan) {
+            plan = { id: U.uid(), date: date, items: [] };
+            DB.state.fitness.dayPlans.push(plan);
+          }
+          plan.items.push({ id: U.uid(), name: name, sets: sets, reps: reps });
         }
-        plan.items.push({ id: U.uid(), name: name, sets: sets, reps: reps });
         DB.save();
         App.refresh();
-        UI.toast('当天训练已添加', 'success');
+        UI.toast(item ? '当天训练已更新' : '当天训练已添加', 'success');
       }
     });
   }
 
-  function openSessionModal() {
+  function openSessionModal(initialDate) {
     var draft = [];
     var bodyHtml =
       '<div class="modal-form">' +
         '<div class="row" style="align-items:flex-end;gap:10px">' +
           '<div class="field grow"><label class="field-label">日期 *</label>' +
-            '<input type="date" class="input" id="session-date" value="' + U.todayStr() + '"></div>' +
+            '<input type="date" class="input" id="session-date" value="' + (initialDate || U.todayStr()) + '"></div>' +
           '<button class="btn btn-ghost" data-role="import-plan">带入当天周计划动作</button>' +
         '</div>' +
         '<div id="session-draft"></div>' +
@@ -344,19 +376,25 @@
       }).join('') + '</div>';
     }
 
-    renderDraft();
-
-    modal.body.querySelector('[data-role="import-plan"]').addEventListener('click', function () {
-      var dateEl = modal.body.querySelector('#session-date');
-      var plan = allPlanItems(dateEl ? dateEl.value : U.todayStr());
+    function importPlan(date, silent) {
+      var plan = allPlanItems(date);
       if (!plan.length) {
-        UI.toast('当天还没有训练安排', 'error');
-        return;
+        if (!silent) UI.toast('当天还没有训练安排', 'error');
+        return false;
       }
       draft = plan.map(function (it) {
         return { name: it.name, sets: it.sets || '', reps: it.reps || '', weight: '' };
       });
       renderDraft();
+      return true;
+    }
+
+    renderDraft();
+    if (initialDate) importPlan(initialDate, true);
+
+    modal.body.querySelector('[data-role="import-plan"]').addEventListener('click', function () {
+      var dateEl = modal.body.querySelector('#session-date');
+      importPlan(dateEl ? dateEl.value : U.todayStr(), false);
     });
   }
 
@@ -396,6 +434,16 @@
       openDayItemModal(el.getAttribute('data-day'));
     } else if (action === 'open-day-plan-item') {
       openDayPlanModal(el.getAttribute('data-date'));
+    } else if (action === 'edit-day-item') {
+      var editKey = el.getAttribute('data-day');
+      var editWeekly = DB.state.fitness.weeklyPlan[editKey] || [];
+      var editWeeklyItem = editWeekly.find(function (it) { return it.id === id; });
+      if (editWeeklyItem) openDayItemModal(editKey, editWeeklyItem);
+    } else if (action === 'edit-day-plan-item') {
+      var editDate = el.getAttribute('data-date');
+      var editPlan = dayPlanFor(editDate);
+      var editDayItem = editPlan && editPlan.items.find(function (it) { return it.id === id; });
+      if (editDayItem) openDayPlanModal(editDate, editDayItem);
     } else if (action === 'del-day-plan-item') {
       var planDate = el.getAttribute('data-date');
       var dayPlan = dayPlanFor(planDate);
@@ -419,6 +467,8 @@
       });
     } else if (action === 'open-session') {
       openSessionModal();
+    } else if (action === 'open-session-for-day') {
+      openSessionModal(el.getAttribute('data-date'));
     } else if (action === 'del-day-item') {
       var key = el.getAttribute('data-day');
       var list = DB.state.fitness.weeklyPlan[key] || [];

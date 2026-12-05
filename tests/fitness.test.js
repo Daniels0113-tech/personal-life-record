@@ -288,6 +288,82 @@ test('训练记录可同时带入单日训练与每周计划', (t) => {
   assert.ok(names.includes('硬拉'));
 });
 
+test('可修改每周训练动作', (t) => {
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { mon: [{ id: 'w1', name: '卧推', sets: '3', reps: '12' }] },
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+  app.click(app.$('.cal-cell[data-date="' + weekdayDate(1) + '"]'));
+  app.click(app.$('[data-action="edit-day-item"]'));
+
+  assert.equal(app.$('#day-name').value, '卧推');
+  assert.equal(app.$('#day-sets').value, '3');
+  app.$('#day-name').value = '上斜卧推';
+  app.$('#day-sets').value = '5';
+  app.click(app.$('[data-role="ok"]'));
+
+  assert.equal(app.DB.state.fitness.weeklyPlan.mon.length, 1);
+  assert.equal(app.DB.state.fitness.weeklyPlan.mon[0].name, '上斜卧推');
+  assert.equal(app.DB.state.fitness.weeklyPlan.mon[0].sets, '5');
+  assert.ok(app.$('#view').textContent.includes('上斜卧推'));
+});
+
+test('可修改单日训练且不影响每周计划', (t) => {
+  const sat = weekdayDate(6);
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { sat: [{ id: 'w1', name: '深蹲', sets: '4', reps: '10' }] },
+      dayPlans: [{ id: 'd1', date: sat, items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }] }],
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+  app.click(app.$('.cal-cell[data-date="' + sat + '"]'));
+  app.click(app.$('[data-action="edit-day-plan-item"]'));
+
+  assert.equal(app.$('#day-plan-name').value, '俯卧撑');
+  app.$('#day-plan-name').value = '窄距俯卧撑';
+  app.$('#day-plan-reps').value = '15';
+  app.click(app.$('[data-role="ok"]'));
+
+  const plan = app.DB.state.fitness.dayPlans[0];
+  assert.equal(plan.items.length, 1);
+  assert.equal(plan.items[0].name, '窄距俯卧撑');
+  assert.equal(plan.items[0].reps, '15');
+  assert.equal(app.DB.state.fitness.weeklyPlan.sat[0].name, '深蹲', '每周计划不应被修改');
+  assert.ok(app.$('#view').textContent.includes('窄距俯卧撑'));
+});
+
+test('可从当天详情直接记录训练', (t) => {
+  const sat = weekdayDate(6);
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { sat: [{ id: 'w1', name: '硬拉', sets: '5', reps: '5' }] },
+      dayPlans: [{ id: 'd1', date: sat, items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }] }],
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+  app.click(app.$('.cal-cell[data-date="' + sat + '"]'));
+  app.click(app.$('[data-action="open-session-for-day"]'));
+
+  assert.equal(app.$('#session-date').value, sat);
+  assert.equal(app.$$('.session-draft-row').length, 2, '应自动带入当天全部训练');
+
+  app.click(app.$('[data-role="ok"]'));
+  const session = app.DB.state.fitness.sessions[0];
+  assert.equal(session.date, sat);
+  const names = session.items.map((it) => it.name);
+  assert.ok(names.includes('俯卧撑'));
+  assert.ok(names.includes('硬拉'));
+});
+
 test('可跳过某一天的每周计划并恢复', (t) => {
   const sat = weekdayDate(6);
   const app = createApp({
