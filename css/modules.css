@@ -2,7 +2,7 @@
 .hero {
   display: flex; align-items: center; justify-content: space-between;
   gap: 24px; flex-wrap: wrap;
-  background: linear-gradient(120deg, var(--surface) 40%, var(--primary-weak));
+  background: var(--hero-bg);
 }
 .hero h2 { font-size: 20px; margin-bottom: 4px; }
 .hero-progress { width: 100%; max-width: 340px; }
