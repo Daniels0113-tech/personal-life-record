@@ -223,6 +223,23 @@ html[data-theme="dark"] .cal-fitness .cal-item { background: rgba(255, 255, 255,
   color: var(--text);
 }
 .cal-fitness .cal-toolbar .btn { min-width: 32px; }
+.cal-fitness .cal-item.single { background: var(--primary-weak); color: var(--primary); }
+.day-plan-block {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.day-plan-block.weekly { background: transparent; border-style: dashed; }
+.day-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.day-plan-head .grow { flex: 1; }
 
 /* ========== 游戏娱乐 ========== */
 .games-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }

@@ -30,7 +30,7 @@
       media: { ideas: [], publishPlan: [] },
       dev: { projects: [], workItems: [], logs: [] },
       consulting: [],
-      fitness: { weeklyPlan: emptyDays(), sessions: [] },
+      fitness: { weeklyPlan: emptyDays(), dayPlans: [], sessions: [] },
       diet: { daily: [], weeklyMenu: emptyMenu() },
       games: { wishlist: [], playing: [], playSessions: [] }
     };
@@ -109,6 +109,7 @@
           d.fitness.weeklyPlan[k] = Array.isArray(raw.fitness.weeklyPlan[k]) ? raw.fitness.weeklyPlan[k] : [];
         });
       }
+      d.fitness.dayPlans = Array.isArray(raw.fitness.dayPlans) ? raw.fitness.dayPlans : [];
       d.fitness.sessions = Array.isArray(raw.fitness.sessions) ? raw.fitness.sessions : [];
     }
 

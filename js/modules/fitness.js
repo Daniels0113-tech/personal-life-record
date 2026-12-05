@@ -29,13 +29,28 @@
     local.calMonth = d.getMonth();
   }
 
+  function dayPlanFor(date) {
+    return DB.state.fitness.dayPlans.find(function (p) { return p.date === date; }) || null;
+  }
+
+  function allPlanItems(date) {
+    var plan = dayPlanFor(date);
+    var dayItems = plan ? plan.items : [];
+    var weeklyItems = DB.state.fitness.weeklyPlan[U.weekKeyOf(date)] || [];
+    return dayItems.concat(weeklyItems);
+  }
+
   function planCell(iso) {
-    var key = U.weekKeyOf(iso);
-    var items = DB.state.fitness.weeklyPlan[key] || [];
+    var dayPlan = dayPlanFor(iso);
+    var dayItems = dayPlan ? dayPlan.items : [];
+    var weeklyItems = DB.state.fitness.weeklyPlan[U.weekKeyOf(iso)] || [];
+    var items = dayItems.concat(weeklyItems);
     var hasSession = DB.state.fitness.sessions.some(function (s) { return s.date === iso; });
     var html = '';
-    items.slice(0, 2).forEach(function (it) {
-      html += '<span class="cal-item" title="' + U.esc(it.name) + '">' + U.esc(it.name) + '</span>';
+    items.slice(0, 2).forEach(function (it, index) {
+      var single = index < dayItems.length;
+      html += '<span class="cal-item' + (single ? ' single' : '') + '" title="' + U.esc(it.name) + '">' +
+        U.esc(it.name) + '</span>';
     });
     if (items.length > 2) {
       html += '<span class="cal-more">+' + (items.length - 2) + '</span>';
@@ -46,25 +61,47 @@
 
   function planDetail(date) {
     var key = U.weekKeyOf(date);
-    var items = DB.state.fitness.weeklyPlan[key] || [];
+    var dayPlan = dayPlanFor(date);
+    var dayItems = dayPlan ? dayPlan.items : [];
+    var weeklyItems = DB.state.fitness.weeklyPlan[key] || [];
     var session = DB.state.fitness.sessions.find(function (s) { return s.date === date; });
 
     return '<div class="card">' +
       '<div class="card-head">' +
         '<div><div class="card-title">' + U.esc(date) + ' · ' + U.weekLabels[key] + '</div>' +
-          '<div class="card-sub">这一天按周计划执行的训练安排</div></div>' +
-        '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">添加动作</button>' +
+          '<div class="card-sub">单日训练与每周计划分开保存</div></div>' +
+        '<button class="btn btn-primary btn-sm" data-action="open-day-plan-item" data-date="' + date + '">添加当天训练</button>' +
       '</div>' +
-      (items.length
-        ? '<div class="list">' + items.map(function (it) {
-          return '<div class="day-item">' +
-            '<span style="word-break:break-word">' + U.esc(it.name) +
-              (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
-            '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
-              '" data-id="' + it.id + '" title="删除">×</button>' +
-            '</div>';
-        }).join('') + '</div>'
-        : '<div class="small muted">当天还没有训练动作，点击右上角添加。</div>') +
+      '<div class="day-plan-block">' +
+        '<div class="day-plan-head"><b>仅此一天</b><span class="tag">单日</span></div>' +
+        (dayItems.length
+          ? '<div class="list">' + dayItems.map(function (it) {
+            return '<div class="day-item">' +
+              '<span style="word-break:break-word">' + U.esc(it.name) +
+                (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
+              '<button class="icon-btn danger" data-action="del-day-plan-item" data-date="' + date +
+                '" data-id="' + it.id + '" title="删除">×</button>' +
+              '</div>';
+          }).join('') + '</div>'
+          : '<div class="small muted">还没有单日训练，添加后只影响这一天。</div>') +
+      '</div>' +
+      '<div class="day-plan-block weekly">' +
+        '<div class="day-plan-head">' +
+          '<b>每' + U.weekLabels[key] + '固定</b><span class="tag">循环</span>' +
+          '<span class="grow"></span>' +
+          '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">编辑每周计划</button>' +
+        '</div>' +
+        (weeklyItems.length
+          ? '<div class="list">' + weeklyItems.map(function (it) {
+            return '<div class="day-item">' +
+              '<span style="word-break:break-word">' + U.esc(it.name) +
+                (itemText(it) ? ' <span class="muted">' + U.esc(itemText(it)) + '</span>' : '') + '</span>' +
+              '<button class="icon-btn danger" data-action="del-day-item" data-day="' + key +
+                '" data-id="' + it.id + '" title="删除">×</button>' +
+              '</div>';
+          }).join('') + '</div>'
+          : '<div class="small muted">这一天还没有固定训练。</div>') +
+      '</div>' +
       (session
         ? '<div class="cal-session">' +
             '<b>当日已训练</b>' +
@@ -194,6 +231,42 @@
     });
   }
 
+  function openDayPlanModal(date) {
+    UI.openModal({
+      title: '添加当天训练 · ' + date,
+      okText: '保存',
+      bodyHtml: '<div class="modal-form">' +
+        '<div class="small muted" style="margin-bottom:10px">仅添加到 ' + U.esc(date) + '，不会影响其他日期。</div>' +
+        '<div class="field"><label class="field-label">动作名称 *</label>' +
+          '<input class="input" id="day-plan-name" maxlength="30" placeholder="例如：俯卧撑"></div>' +
+        '<div class="row" style="gap:10px;align-items:flex-start">' +
+          '<div class="field grow"><label class="field-label">组数</label>' +
+            '<input class="input" id="day-plan-sets" placeholder="例如：3"></div>' +
+          '<div class="field grow"><label class="field-label">次数</label>' +
+            '<input class="input" id="day-plan-reps" placeholder="例如：12"></div>' +
+        '</div>' +
+        '</div>',
+      onOk: function (body) {
+        var name = body.querySelector('#day-plan-name').value.trim();
+        var sets = body.querySelector('#day-plan-sets').value.trim();
+        var reps = body.querySelector('#day-plan-reps').value.trim();
+        if (!name) {
+          UI.toast('请填写动作名称', 'error');
+          return false;
+        }
+        var plan = dayPlanFor(date);
+        if (!plan) {
+          plan = { id: U.uid(), date: date, items: [] };
+          DB.state.fitness.dayPlans.push(plan);
+        }
+        plan.items.push({ id: U.uid(), name: name, sets: sets, reps: reps });
+        DB.save();
+        App.refresh();
+        UI.toast('当天训练已添加', 'success');
+      }
+    });
+  }
+
   function openSessionModal() {
     var draft = [];
     var bodyHtml =
@@ -262,10 +335,9 @@
 
     modal.body.querySelector('[data-role="import-plan"]').addEventListener('click', function () {
       var dateEl = modal.body.querySelector('#session-date');
-      var key = U.weekKeyOf(dateEl ? dateEl.value : U.todayStr());
-      var plan = DB.state.fitness.weeklyPlan[key] || [];
+      var plan = allPlanItems(dateEl ? dateEl.value : U.todayStr());
       if (!plan.length) {
-        UI.toast('当天还没有周计划动作', 'error');
+        UI.toast('当天还没有训练安排', 'error');
         return;
       }
       draft = plan.map(function (it) {
@@ -300,6 +372,29 @@
       App.refresh();
     } else if (action === 'open-day-item') {
       openDayItemModal(el.getAttribute('data-day'));
+    } else if (action === 'open-day-plan-item') {
+      openDayPlanModal(el.getAttribute('data-date'));
+    } else if (action === 'del-day-plan-item') {
+      var planDate = el.getAttribute('data-date');
+      var dayPlan = dayPlanFor(planDate);
+      var targetItem = dayPlan && dayPlan.items.find(function (it) { return it.id === id; });
+      if (!targetItem) return;
+      UI.confirm({
+        title: '删除当天训练',
+        message: '确定删除 ' + planDate + ' 的单日训练「' + targetItem.name + '」吗？',
+        danger: true,
+        okText: '删除'
+      }).then(function (ok) {
+        if (!ok) return;
+        dayPlan.items = dayPlan.items.filter(function (it) { return it.id !== id; });
+        if (!dayPlan.items.length) {
+          DB.state.fitness.dayPlans = DB.state.fitness.dayPlans.filter(function (p) {
+            return p.id !== dayPlan.id;
+          });
+        }
+        DB.save();
+        App.refresh();
+      });
     } else if (action === 'open-session') {
       openSessionModal();
     } else if (action === 'del-day-item') {

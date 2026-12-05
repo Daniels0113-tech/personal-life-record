@@ -207,3 +207,89 @@ test('点击日期后可在当天安排中添加动作', (t) => {
   assert.equal(app.DB.state.fitness.weeklyPlan.mon.length, 1);
   assert.ok(app.$('#view').textContent.includes('卧推'));
 });
+
+test('可为单独一天添加训练且不影响每周计划', (t) => {
+  const app = createApp({ seed: seed() });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  const sat = weekdayDate(6);
+  app.click(app.$('.cal-cell[data-date="' + sat + '"]'));
+  app.click(app.$('[data-action="open-day-plan-item"]'));
+  assert.ok(app.$('#day-plan-name'), '应弹出单日训练窗口');
+
+  app.$('#day-plan-name').value = '俯卧撑';
+  app.$('#day-plan-sets').value = '3';
+  app.$('#day-plan-reps').value = '12';
+  app.click(app.$('[data-role="ok"]'));
+
+  assert.equal(app.DB.state.fitness.dayPlans.length, 1);
+  const plan = app.DB.state.fitness.dayPlans[0];
+  assert.equal(plan.date, sat);
+  assert.equal(plan.items[0].name, '俯卧撑');
+  assert.equal(plan.items[0].sets, '3');
+  assert.equal((app.DB.state.fitness.weeklyPlan.sat || []).length, 0, '不应写入每周计划');
+
+  const text = app.$('#view').textContent;
+  assert.ok(text.includes('仅此一天'));
+  assert.ok(text.includes('每周六固定'));
+  assert.ok(text.includes('俯卧撑'));
+});
+
+test('删除单日训练需确认且不影响每周计划', async (t) => {
+  const sat = weekdayDate(6);
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { sat: [{ id: 'w1', name: '深蹲', sets: '4', reps: '10' }] },
+      dayPlans: [{ id: 'd1', date: sat, items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }] }],
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+  app.click(app.$('.cal-cell[data-date="' + sat + '"]'));
+
+  app.UI.confirm = () => Promise.resolve(false);
+  app.click(app.$('[data-action="del-day-plan-item"]'));
+  await app.flush();
+  assert.equal(app.DB.state.fitness.dayPlans.length, 1);
+
+  app.UI.confirm = () => Promise.resolve(true);
+  app.click(app.$('[data-action="del-day-plan-item"]'));
+  await app.flush();
+  assert.equal(app.DB.state.fitness.dayPlans.length, 0);
+  assert.equal(app.DB.state.fitness.weeklyPlan.sat.length, 1, '每周计划应保持不变');
+});
+
+test('训练记录可同时带入单日训练与每周计划', (t) => {
+  const key = todayKey();
+  const plan = {};
+  plan[key] = [{ id: 'w1', name: '硬拉', sets: '5', reps: '5' }];
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: plan,
+      dayPlans: [{ id: 'd1', date: localDate(), items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }] }],
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  app.click(app.$('[data-action="tab"][data-tab="log"]'));
+  app.click(app.$('[data-action="open-session"]'));
+  app.click(app.$('[data-role="import-plan"]'));
+
+  assert.equal(app.$$('.session-draft-row').length, 2);
+  app.click(app.$('[data-role="ok"]'));
+
+  const session = app.DB.state.fitness.sessions[0];
+  const names = session.items.map((it) => it.name);
+  assert.ok(names.includes('俯卧撑'));
+  assert.ok(names.includes('硬拉'));
+});
+
+test('旧数据缺少单日训练字段时自动补全', (t) => {
+  const app = createApp({ seed: seed({ weeklyPlan: {}, sessions: [] }) });
+  t.after(() => app.close());
+  assert.ok(Array.isArray(app.DB.state.fitness.dayPlans));
+});
