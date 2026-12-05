@@ -2,6 +2,7 @@
   "name": "personal-life-record",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "个人生活记录 Web 应用（纯本地运行，开发期使用 jsdom 做自动化测试）",
   "scripts": {
     "test": "node --test \"tests/*.test.js\""
