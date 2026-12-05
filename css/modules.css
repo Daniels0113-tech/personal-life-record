@@ -142,6 +142,88 @@
   display: flex; align-items: center; gap: 10px; font-size: 12.5px;
 }
 
+/* 健身日历：玻璃竖条选中 + 轻量日期状态 */
+.cal-fitness .cal { border: 0; border-radius: 16px; overflow: visible; background: transparent; }
+.cal-fitness .cal-head {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.cal-fitness .cal-head span {
+  padding: 6px 0 10px;
+  font-size: 11.5px;
+  letter-spacing: .04em;
+}
+.cal-fitness .cal-grid { gap: 6px; }
+.cal-fitness .cal-cell {
+  min-height: 84px;
+  padding: 7px 8px;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.cal-fitness .cal-cell:nth-child(7n) { border-right: 1px solid transparent; }
+.cal-fitness .cal-cell:hover { background: var(--surface-2); border-color: var(--border); }
+.cal-fitness .cal-cell.outside { background: transparent; opacity: .38; }
+.cal-fitness .cal-cell.today { box-shadow: none; }
+.cal-fitness .cal-cell.today .cal-date > span:first-child { color: var(--primary); font-weight: 650; }
+.cal-fitness .cal-cell.today .cal-date > span:first-child::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.cal-fitness .cal-date > span:first-child { position: relative; display: inline-block; }
+.cal-fitness .cal-today-tag { display: none; }
+.cal-fitness .cal-cell.selected {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, .36);
+  border-color: rgba(255, 255, 255, .7);
+  box-shadow: 0 8px 24px rgba(40, 100, 160, .1), inset 0 1px 0 rgba(255, 255, 255, .7);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.cal-fitness .cal-cell.selected .cal-date > span:first-child { color: var(--primary); }
+html[data-theme="dark"] .cal-fitness .cal-cell.selected {
+  background: rgba(255, 255, 255, .10);
+  border-color: rgba(158, 207, 245, .35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+.cal-fitness .cal-date { font-size: 11.5px; }
+.cal-fitness .cal-body { gap: 4px; }
+.cal-fitness .cal-item {
+  background: rgba(255, 255, 255, .38);
+  border-color: transparent;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+html[data-theme="dark"] .cal-fitness .cal-item { background: rgba(255, 255, 255, .08); }
+.cal-fitness .cal-badge.ok {
+  color: var(--success);
+  background: var(--success-weak);
+  border-color: transparent;
+}
+.cal-fitness .cal-more { font-size: 10.5px; }
+.cal-fitness .cal-toolbar { justify-content: flex-start; gap: 6px; margin-bottom: 12px; }
+.cal-fitness .cal-title {
+  order: -1;
+  margin-right: auto;
+  min-width: 0;
+  text-align: left;
+  font-size: 14px;
+  color: var(--text);
+}
+.cal-fitness .cal-toolbar .btn { min-width: 32px; }
+
 /* ========== 游戏娱乐 ========== */
 .games-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .game-item { display: flex; flex-direction: column; gap: 8px; }

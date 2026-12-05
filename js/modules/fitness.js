@@ -96,13 +96,15 @@
           '<button class="btn btn-sm btn-ghost" data-action="cal-next" title="下个月">›</button>' +
           '<button class="btn btn-sm btn-ghost" data-action="cal-today">今天</button>' +
         '</div>' +
-        UI.monthCalendar({
-          year: local.calYear,
-          month: local.calMonth,
-          selected: selected,
-          cellAction: 'select-day',
-          cell: planCell
-        }) +
+        '<div class="cal-fitness">' +
+          UI.monthCalendar({
+            year: local.calYear,
+            month: local.calMonth,
+            selected: selected,
+            cellAction: 'select-day',
+            cell: planCell
+          }) +
+        '</div>' +
         '</div>' +
       planDetail(selected) +
       '</div>';
