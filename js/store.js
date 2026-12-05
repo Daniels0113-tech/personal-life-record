@@ -30,7 +30,7 @@
       media: { ideas: [], publishPlan: [] },
       dev: { projects: [], workItems: [], logs: [] },
       consulting: [],
-      fitness: { weeklyPlan: emptyDays(), dayPlans: [], sessions: [] },
+      fitness: { weeklyPlan: emptyDays(), dayPlans: [], skippedDates: [], sessions: [] },
       diet: { daily: [], weeklyMenu: emptyMenu() },
       games: { wishlist: [], playing: [], playSessions: [] }
     };
@@ -110,6 +110,9 @@
         });
       }
       d.fitness.dayPlans = Array.isArray(raw.fitness.dayPlans) ? raw.fitness.dayPlans : [];
+      d.fitness.skippedDates = Array.isArray(raw.fitness.skippedDates)
+        ? raw.fitness.skippedDates.filter(function (date) { return typeof date === 'string'; })
+        : [];
       d.fitness.sessions = Array.isArray(raw.fitness.sessions) ? raw.fitness.sessions : [];
     }
 

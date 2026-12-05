@@ -288,8 +288,64 @@ test('训练记录可同时带入单日训练与每周计划', (t) => {
   assert.ok(names.includes('硬拉'));
 });
 
+test('可跳过某一天的每周计划并恢复', (t) => {
+  const sat = weekdayDate(6);
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: { sat: [{ id: 'w1', name: '深蹲', sets: '4', reps: '10' }] },
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+  app.click(app.$('.cal-cell[data-date="' + sat + '"]'));
+
+  app.click(app.$('[data-action="toggle-skip-day"]'));
+  assert.deepEqual(app.DB.state.fitness.skippedDates, [sat]);
+  assert.equal(app.DB.state.fitness.weeklyPlan.sat.length, 1, '每周计划本身不应删除');
+
+  const selected = app.$('.cal-cell[data-date="' + sat + '"]');
+  assert.ok(selected.textContent.includes('已跳过'));
+  assert.ok(!selected.textContent.includes('深蹲'));
+
+  const otherSaturday = app.$$('.cal-cell[data-weekday="sat"]').find((c) => {
+    return c.getAttribute('data-date') !== sat && c.getAttribute('data-in-month') === '1';
+  });
+  assert.ok(otherSaturday.textContent.includes('深蹲'), '其他周六仍应显示每周计划');
+  assert.ok(app.$('#view').textContent.includes('已跳过'));
+
+  app.click(app.$('[data-action="toggle-skip-day"]'));
+  assert.equal(app.DB.state.fitness.skippedDates.length, 0);
+  assert.ok(app.$('.cal-cell[data-date="' + sat + '"]').textContent.includes('深蹲'));
+});
+
+test('跳过当天后训练记录只带入单日训练', (t) => {
+  const key = todayKey();
+  const weeklyPlan = {};
+  weeklyPlan[key] = [{ id: 'w1', name: '硬拉', sets: '5', reps: '5' }];
+  const app = createApp({
+    seed: seed({
+      weeklyPlan: weeklyPlan,
+      dayPlans: [{ id: 'd1', date: localDate(), items: [{ id: 'i1', name: '俯卧撑', sets: '3', reps: '12' }] }],
+      skippedDates: [localDate()],
+      sessions: []
+    })
+  });
+  t.after(() => app.close());
+  app.Router.go('fitness');
+
+  app.click(app.$('[data-action="tab"][data-tab="log"]'));
+  app.click(app.$('[data-action="open-session"]'));
+  app.click(app.$('[data-role="import-plan"]'));
+
+  const rows = app.$$('.session-draft-row');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].getAttribute('data-name'), '俯卧撑');
+});
+
 test('旧数据缺少单日训练字段时自动补全', (t) => {
   const app = createApp({ seed: seed({ weeklyPlan: {}, sessions: [] }) });
   t.after(() => app.close());
   assert.ok(Array.isArray(app.DB.state.fitness.dayPlans));
+  assert.ok(Array.isArray(app.DB.state.fitness.skippedDates));
 });

@@ -33,17 +33,22 @@
     return DB.state.fitness.dayPlans.find(function (p) { return p.date === date; }) || null;
   }
 
+  function isSkipped(date) {
+    return DB.state.fitness.skippedDates.indexOf(date) !== -1;
+  }
+
   function allPlanItems(date) {
     var plan = dayPlanFor(date);
     var dayItems = plan ? plan.items : [];
-    var weeklyItems = DB.state.fitness.weeklyPlan[U.weekKeyOf(date)] || [];
+    var weeklyItems = isSkipped(date) ? [] : (DB.state.fitness.weeklyPlan[U.weekKeyOf(date)] || []);
     return dayItems.concat(weeklyItems);
   }
 
   function planCell(iso) {
     var dayPlan = dayPlanFor(iso);
     var dayItems = dayPlan ? dayPlan.items : [];
-    var weeklyItems = DB.state.fitness.weeklyPlan[U.weekKeyOf(iso)] || [];
+    var skipped = isSkipped(iso);
+    var weeklyItems = skipped ? [] : (DB.state.fitness.weeklyPlan[U.weekKeyOf(iso)] || []);
     var items = dayItems.concat(weeklyItems);
     var hasSession = DB.state.fitness.sessions.some(function (s) { return s.date === iso; });
     var html = '';
@@ -55,6 +60,7 @@
     if (items.length > 2) {
       html += '<span class="cal-more">+' + (items.length - 2) + '</span>';
     }
+    if (skipped) html += '<span class="cal-badge skip">已跳过</span>';
     if (hasSession) html += '<span class="cal-badge ok">已训练</span>';
     return html;
   }
@@ -64,6 +70,7 @@
     var dayPlan = dayPlanFor(date);
     var dayItems = dayPlan ? dayPlan.items : [];
     var weeklyItems = DB.state.fitness.weeklyPlan[key] || [];
+    var skipped = isSkipped(date);
     var session = DB.state.fitness.sessions.find(function (s) { return s.date === date; });
 
     return '<div class="card">' +
@@ -85,11 +92,17 @@
           }).join('') + '</div>'
           : '<div class="small muted">还没有单日训练，添加后只影响这一天。</div>') +
       '</div>' +
-      '<div class="day-plan-block weekly">' +
+      '<div class="day-plan-block weekly' + (skipped ? ' skipped' : '') + '">' +
         '<div class="day-plan-head">' +
           '<b>每' + U.weekLabels[key] + '固定</b><span class="tag">循环</span>' +
+          (skipped ? '<span class="tag tag-warning">已跳过</span>' : '') +
           '<span class="grow"></span>' +
-          '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">编辑每周计划</button>' +
+          (weeklyItems.length
+            ? '<button class="btn btn-sm btn-ghost" data-action="toggle-skip-day" data-date="' + date + '">' +
+                (skipped ? '恢复计划' : '跳过这一天') + '</button>'
+            : '') +
+          '<button class="btn btn-sm btn-ghost" data-action="open-day-item" data-day="' + key + '">' +
+            (weeklyItems.length ? '编辑每周计划' : '添加固定动作') + '</button>' +
         '</div>' +
         (weeklyItems.length
           ? '<div class="list">' + weeklyItems.map(function (it) {
@@ -370,6 +383,15 @@
     } else if (action === 'select-day') {
       local.planDate = el.getAttribute('data-date');
       App.refresh();
+    } else if (action === 'toggle-skip-day') {
+      var skipDate = el.getAttribute('data-date');
+      var skipList = DB.state.fitness.skippedDates;
+      var skipIndex = skipList.indexOf(skipDate);
+      if (skipIndex === -1) skipList.push(skipDate);
+      else skipList.splice(skipIndex, 1);
+      DB.save();
+      App.refresh();
+      UI.toast(skipIndex === -1 ? '已跳过当天每周计划' : '已恢复每周计划', 'success');
     } else if (action === 'open-day-item') {
       openDayItemModal(el.getAttribute('data-day'));
     } else if (action === 'open-day-plan-item') {

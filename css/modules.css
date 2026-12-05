@@ -212,6 +212,11 @@ html[data-theme="dark"] .cal-fitness .cal-item { background: rgba(255, 255, 255,
   background: var(--success-weak);
   border-color: transparent;
 }
+.cal-fitness .cal-badge.skip {
+  color: var(--warning);
+  background: var(--warning-weak);
+  border-color: transparent;
+}
 .cal-fitness .cal-more { font-size: 10.5px; }
 .cal-fitness .cal-toolbar { justify-content: flex-start; gap: 6px; margin-bottom: 12px; }
 .cal-fitness .cal-title {
@@ -232,6 +237,7 @@ html[data-theme="dark"] .cal-fitness .cal-item { background: rgba(255, 255, 255,
   border: 1px solid var(--border);
 }
 .day-plan-block.weekly { background: transparent; border-style: dashed; }
+.day-plan-block.weekly.skipped .list { opacity: .5; }
 .day-plan-head {
   display: flex;
   align-items: center;
